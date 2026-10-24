@@ -1,0 +1,4867 @@
+---
+title: "Sporadic subtypes manuscript figures"
+author: "D Plubell"
+date: "`r Sys.Date()`"
+output:
+    html_document:
+      code_folding: hide
+      toc: true
+      toc_float: true
+      number_sections: true
+      theme: spacelab
+      highlight: haddock
+---
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r, message=FALSE, warning=FALSE, include=FALSE}
+library(dplyr, quietly = T)
+library(ggplot2, quietly = T)
+library(tidyr, quietly = T)
+library(ggrepel, quietly = T)
+library(limma, quietly = T)
+library(grid, quietly = T)
+library(stringr, quietly = T)
+library(ggpubr, quietly = T)
+library(ggridges, quietly = T)
+library(Hmisc, quietly=TRUE)
+library(scales, quietly=TRUE)
+library(pheatmap, quietly=TRUE)
+library(VennDiagram, quietly = TRUE)
+library(RColorBrewer, quietly=TRUE)
+library(ggfortify, quietly = TRUE)
+```
+
+
+
+```{r warning=FALSE}
+setwd("C:/Users/deann/Documents/SAD_subtypes")
+hpro.df <- read.csv("Hipp-protGrp.batchadj.csv", stringsAsFactors = FALSE)
+hpep.df <- read.csv("Hipp-pepGrp.batchadj.csv", stringsAsFactors = FALSE)
+spro.df <- read.csv("SMTG-protGrp.batchadj.csv", stringsAsFactors = FALSE)
+spep.df <- read.csv("SMTG-pepGrp.batchadj.csv", stringsAsFactors = FALSE)
+ipro.df <- read.csv("IPL-protGrp.batchadj.csv", stringsAsFactors = FALSE)
+ipep.df <- read.csv("IPL-pepGrp.batchadj.csv", stringsAsFactors = FALSE)
+cpro.df <- read.csv("Caudate-protGrp.batchadj.csv", stringsAsFactors = FALSE)
+cpep.df <- read.csv("Caudate-pepGrp.batchadj.csv", stringsAsFactors = FALSE)
+
+hmeta.df <- read.csv("HuAD Clean Diagnosis Samples-Hipp-B1-B3-Meta_updated.csv", stringsAsFactors = FALSE)
+smeta.df <- read.csv("HuAD Clean Diagnosis Samples-SMTG-B1-B5-Meta_updated.csv", stringsAsFactors = FALSE)
+imeta.df <- read.csv("HuAD Clean Diagnosis Samples-IPL-B1-B5-Meta_updated.csv", stringsAsFactors = FALSE)
+cmeta.df <- read.csv("HuAD Clean Diagnosis Samples-Caudate-B1-B4-Meta_updated.csv", stringsAsFactors = FALSE)
+```
+
+
+```{r warning=FALSE}
+hmeta.df <- hmeta.df %>% filter(grepl("ZR",Sample.Label))
+smeta.df <- smeta.df %>% filter(grepl("ZR",Sample.Label))
+imeta.df <- imeta.df %>% filter(grepl("ZR",Sample.Label))
+cmeta.df <- cmeta.df %>% filter(grepl("ZR",Sample.Label))
+
+pep_format <- function(df){
+  colnm <- c("peptide", "protein")
+  df <- df %>% separate(X, sep =" @ ", into=colnm,  remove = FALSE)
+  names(df)[1] <- "peptide_id"
+  
+  df <- df[,-grep("HAD|RPR", colnames(df))]
+  
+  idf <- 2^df[,4:ncol(df)]
+  df <- cbind(df[,1:3], idf)
+  
+  return(df)
+} 
+
+hpep.df <- pep_format(hpep.df)
+spep.df <- pep_format(spep.df)
+ipep.df <- pep_format(ipep.df)
+cpep.df <- pep_format(cpep.df)
+
+prot_format <- function(df){
+  colnm <- c("peptides", "protein")
+  df <- df %>% separate(X, sep =" @ ", into=colnm,  remove = FALSE)
+  names(df)[1] <- "protein_id"
+  
+  df <- df[,-grep("HAD|RPR", colnames(df))]
+  
+  idf <- 2^df[,4:ncol(df)]
+  df <- cbind(df[,1:3], idf)
+  
+  return(df)
+} 
+
+hpro.df <- prot_format(hpro.df)
+spro.df <- prot_format(spro.df)
+ipro.df <- prot_format(ipro.df)
+cpro.df <- prot_format(cpro.df)
+```
+
+
+```{r}
+###IPL has a lot of missing data after removing controls, so removing those rows.
+ip <- ipep.df[4:ncol(ipep.df)]
+isum <- rowSums(ip)
+
+isumdf <- cbind(isum, ipep.df)
+
+#61 samples total; so if there was a value of 1 for every sample column it is removed
+var_idf <- as.data.frame(filter(isumdf, isum >61)) 
+
+ipep.df <- as.data.frame(var_idf[,2:ncol(var_idf)])
+```
+
+
+
+Light regions: c("#ffe7b6","#c0e6f9","#bfe8c2", "#f9afaf"))
+
+dark regions:c("#75c37d","#70b0e0","#eb6b66", "#f5c965"))
+
+```{r}
+Cond_palette <- c("Sporadic ADD"="orange", "HCF/Low ADNC" = "dodgerblue3", 
+                               "HCF/High ADNC" = "navyblue", "Autosomal Dominant ADD"="orangered1")
+
+Cond_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'Sporadic ADD', 'Autosomal Dominant ADD')
+```
+
+
+```{r warning=FALSE}
+#just a .csv with some annotated peptides/proteins of particular interest in AD
+setwd("C:/Users/deann/Documents/SAD_subtypes")
+ADpep.df <- read.csv("ADpath_peptides.csv", stringsAsFactors = FALSE)
+ADpep <- ADpep.df$Peptide
+
+pADpep <- function(df, n, meta){
+  df <- df %>% filter(grepl(paste(ADpep, collapse="|"), peptide))
+  df <- df %>% filter(!grepl("KK|RK|KSG|RL", peptide))
+
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  tdf <- scale(tdf)
+
+  colnames(tdf) <- ADpep.df$ID
+  tdf <- cbind(tdf[,n], meta[,2:ncol(meta)])
+  
+  level_order <- Cond_order
+
+  ggplot(tdf, aes(x = factor(Condition, level=level_order), 
+                  y = tdf[,1], fill=Condition)) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white") +
+    geom_boxplot(alpha=0.7, color="black") +
+    labs(y = NULL, x=NULL) +
+    scale_y_continuous(limits=c(-2,5)) +
+    scale_fill_manual(values=Cond_palette, 
+                              name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank())
+}
+```
+
+# Supplemental Table 1.
+
+
+# Sig testing
+
+coefficient | Contrast    | Description
+------------|-------------|--------------------------------
+coef 1      | ADAD-SADD   | AutoDom AD - sporadic AD
+coef 2      | ADAD-HADNC  | AutoDom AD - High ADNC
+coef 3      | ADAD-LADNC  | AutoDom AD - Low ADNC
+coef 4      | SADD-HADNC  | sporadic AD - High ADNC
+coef 5      | SADD-LADNC  | sporadic AD - Low ADNC
+coef 6      | HADNC-LADNC | High ADNC - Low ADNC 
+
+
+```{r}
+##Perform limma differential abundance analysis on the peptide level
+peptide_4group_limma <- function(df, meta){
+  df <- df
+  meta <- meta
+  design <- model.matrix(~0+ factor(meta[,3], level=c('Autosomal Dominant ADD', 
+                                                            'Sporadic ADD', 'HCF/High ADNC', 
+                                                            'HCF/Low ADNC')))
+  colnames(design) <- c('ADADD', 'SADD', 'HADNC', 'LADNC')
+  
+  cnames <- df$peptide_id
+  smdf <- as.data.frame(df[,4:ncol(df)])
+  rownames(smdf) <- cnames
+  smdf <- data.matrix(smdf)
+  l2smdf <- log2(smdf)
+  fit <- lmFit(l2smdf, design)
+  contrast.matrix <- makeContrasts(ADADD-SADD, ADADD-HADNC, ADADD-LADNC, 
+                                   SADD-HADNC, SADD-LADNC, HADNC-LADNC, levels=design)
+  fits <- contrasts.fit(fit, contrast.matrix)
+  fits <- eBayes(fits)
+
+  results <- decideTests(fits)
+  return(fits)
+}
+
+##create a table with the comparison and the number of entries with adj.P.Val <0.5
+comp_sig <- function(f, r){
+    m <- vector("integer", r)
+    for(i in seq_len(r)) {
+        t <- topTable(f, coef=i, adjust="BH", n=Inf)
+        s <- sum(t$adj.P.Val < 0.05, na.rm=TRUE)
+        m[i] <- s
+    }
+    df <- as.data.frame(cbind("comparison"=c('adAD v. sAD', 'adAD v. HhNC', 'adAD v. HlNC', 
+                                             'sAD v. HhNC', 'sAD v. HlNC', 'HhNC v. HlNC'), "n sig"=m))
+    return(df)
+}
+```
+
+
+```{r}
+##Perform limma differential abundance analysis on the protein level
+protein_4group_limma <- function(df, meta){
+  df <- df
+  meta <- meta
+  design <- model.matrix(~0+ factor(meta[,3], level=c('Autosomal Dominant ADD', 
+                                                            'Sporadic ADD', 'HCF/High ADNC', 
+                                                            'HCF/Low ADNC')))
+  colnames(design) <- c('ADADD', 'SADD', 'HADNC', 'LADNC')
+  
+  cnames <- df$protein
+  smdf <- as.data.frame(df[,4:ncol(df)])
+  rownames(smdf) <- cnames
+  smdf <- data.matrix(smdf)
+  l2smdf <- log2(smdf)
+  fit <- lmFit(l2smdf, design)
+  contrast.matrix <- makeContrasts(ADADD-SADD, ADADD-HADNC, ADADD-LADNC, 
+                                   SADD-HADNC, SADD-LADNC, HADNC-LADNC, levels=design)
+  fits <- contrasts.fit(fit, contrast.matrix)
+  fits <- eBayes(fits)
+
+  results <- decideTests(fits)
+  return(fits)
+}
+
+```
+
+
+## SMTG
+
+Peptide
+```{r}
+spep.4limma <- peptide_4group_limma(spep.df, smeta.df)
+sig <- topTable(spep.4limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp_sig(spep.4limma, 6)
+```
+
+Protein
+```{r}
+spro.4limma <- protein_4group_limma(spro.df, smeta.df)
+sig <- topTable(spro.4limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp_sig(spro.4limma, 6)
+```
+
+## Hippocampus
+
+Peptide
+```{r}
+hpep.4limma <- peptide_4group_limma(hpep.df, hmeta.df)
+sig <- topTable(hpep.4limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp_sig(hpep.4limma, 6)
+```
+
+Protein
+```{r}
+hpro.4limma <- protein_4group_limma(hpro.df, hmeta.df)
+sig <- topTable(hpro.4limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp_sig(hpro.4limma, 6)
+```
+
+
+
+## IPL
+
+Peptide
+```{r}
+ipep.4limma <- peptide_4group_limma(ipep.df, imeta.df)
+sig <- topTable(ipep.4limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp_sig(ipep.4limma, 6)
+```
+
+Protein
+```{r}
+ipro.4limma <- protein_4group_limma(ipro.df, imeta.df)
+sig <- topTable(ipro.4limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp_sig(ipro.4limma, 6)
+```
+
+
+## Caudate
+
+Peptide
+```{r}
+cpep.4limma <- peptide_4group_limma(cpep.df, cmeta.df)
+sig <- topTable(cpep.4limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp_sig(cpep.4limma, 6)
+```
+
+Protein
+```{r}
+cpro.4limma <- protein_4group_limma(cpro.df, cmeta.df)
+sig <- topTable(cpro.4limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp_sig(cpro.4limma, 6)
+```
+
+(FOR FUTURE CLEANUP - save common formatting for all boxplots)
+common_format <- list(
+  scale_color_brewer(palette = "Dark2"),
+  theme_bw(base_size = 12),
+  theme(legend.position = "bottom")
+)
+
+p1 <- ggplot(mpg, aes(displ, hwy, color = class)) +
+  geom_point() +
+  common_format
+  
+  
+  
+  
+# Figure 1. #\Proteins Unique to each region
+
+```{r}
+hprot <- hpro.df$protein
+sprot <- spro.df$protein
+iprot <- ipro.df$protein
+cprot <- cpro.df$protein
+
+hi <- hpro.df[!hpro.df$protein %in% sprot,]
+hi <- hi[!hi$protein %in% iprot,]
+hi <- hi[!hi$protein %in% cprot,]
+
+si <- spro.df[!spro.df$protein %in% hprot,]
+si <- si[!si$protein %in% iprot,]
+si <- si[!si$protein %in% cprot,]
+
+ui <- ipro.df[!ipro.df$protein %in% hprot,]
+ui <- ui[!ui$protein %in% sprot,]
+ui <- ui[!ui$protein %in% cprot,]
+
+ci <- cpro.df[!cpro.df$protein %in% hprot,]
+ci <- ci[!ci$protein %in% sprot,]
+ci <- ci[!ci$protein %in% iprot,]
+
+#write.csv(hi, "hipp_uniqueprot.csv")
+#write.csv(si, "smtg_uniqueprot.csv")
+#write.csv(ui, "ipl_uniqueprot.csv")
+#write.csv(ci, "caud_uniqueprot.csv")
+```
+
+
+
+### Unique significant proteins?
+
+```{r}
+getsigpro <- function(df){
+  sig <- topTable(df, adjust="BH", n=Inf)
+  sig <- sig[sig$adj.P.Val < 0.05, ]
+  sig$protein <- rownames(sig)
+  return(sig)
+}
+
+hsig <- getsigpro(hpro.4limma)
+hsigpro <- hsig$protein
+
+ssig <- getsigpro(spro.4limma)
+ssigpro <- ssig$protein
+
+isig <- getsigpro(ipro.4limma)
+isigpro <- isig$protein
+
+csig <- getsigpro(cpro.4limma)
+csigpro <- csig$protein
+
+uh <- hsig[!hsig$protein %in% ssigpro,]
+uh <- uh[!uh$protein %in% isigpro,]
+uh <- uh[!uh$protein %in% csigpro,]
+
+us <- ssig[!ssig$protein %in% hsigpro,]
+us <- us[!us$protein %in% isigpro,]
+us <- us[!us$protein %in% csigpro,]
+
+ui <- isig[!isig$protein %in% hsigpro,]
+ui <- ui[!ui$protein %in% ssigpro,]
+ui <- ui[!ui$protein %in% csigpro,]
+
+uc <- csig[!csig$protein %in% hsigpro,]
+uc <- uc[!uc$protein %in% ssigpro,]
+uc <- uc[!uc$protein %in% isigpro,]
+
+
+hs <- as.data.frame(cbind("protein"=hsig$protein, "Hipp"=1))
+ss <- as.data.frame(cbind("protein"=ssig$protein, "SMTG"=1))
+is <- as.data.frame(cbind("protein"=isig$protein, "IPL"=1))
+cs <- as.data.frame(cbind("protein"=csig$protein, "Caud"=1))
+
+j1 <- full_join(hs, ss, by="protein")
+j2 <- full_join(is, cs, by="protein")
+
+fj <- full_join(j1,j2, by="protein")
+
+fj[is.na(fj)] <- 0
+fj <- as.data.frame(fj)
+fj[2:ncol(fj)] <- sapply(fj[2:ncol(fj)],as.numeric)
+
+fjA <- fj[,2:ncol(fj)]
+rownames(fjA) <- fj$protein
+
+library(UpSetR)
+sUp <- upset(fjA, order.by = "freq", main.bar.color="grey40", sets.bar.color=c("#75c37d","#70b0e0","#eb6b66", "#f5c965"))
+sUp
+```
+
+  
+
+# Figure 2. APP & Tau abundance
+
+### A) APP Protein
+
+```{r}
+##Function to extract protein data, format it and plot it by group as a boxplot
+plot_sum <- function(df, prot, meta){
+  df <- df %>% filter(str_detect(protein, prot))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- tdf$protein
+  tdf[,1] <- scale(tdf[,1])
+  tdf <- as.data.frame(cbind(tdf, "Condition" = meta[,3]))
+  
+  level_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'Sporadic ADD', 'Autosomal Dominant ADD')
+  
+  ggplot(tdf, aes(x = factor(Condition, level=Cond_order), 
+                  y = tdf[,1], fill=as.factor(Condition))) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Condition), colour='black', shape = 21, 
+                width=0.08, height=0, alpha=0.5, size=2)+
+    labs(title= prot, y = "z-score protein abundance", x=NULL) +
+    scale_fill_manual(values=Cond_palette, 
+                      name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+}
+
+
+#Calling plotting function for each brain region
+h <- plot_sum(hpro.df, 'P05067', hmeta.df) + 
+  scale_y_continuous(limits=c(-1.2, 5.2)) + 
+  labs(title="APP: Hippocampus")
+s <- plot_sum(spro.df, 'P05067', smeta.df) + 
+  scale_y_continuous(limits=c(-1.2, 5.2)) + 
+  labs(title="APP: SMTG")
+i <- plot_sum(ipro.df, 'P05067', imeta.df) + 
+  scale_y_continuous(limits=c(-1.2, 5.3)) + 
+  labs(title="APP: IPL")
+c <- plot_sum(cpro.df, 'P05067', cmeta.df) + 
+  scale_y_continuous(limits=c(-1.2, 5.2)) + 
+  labs(title="APP: CN")
+
+F1a <- ggarrange(h, s, i, c, nrow=4, legend="none")
+```
+
+
+
+### B) ABeta surrogate peptide (just use sequence instead of numbers)
+
+```{r}
+ipADpep <- function(df, n, meta){
+  df <- df %>% filter(grepl(paste(ADpep, collapse="|"), peptide))
+  df <- df %>% filter(!grepl("KK|RK|KSG|RL", peptide))
+
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  tdf <- log2(tdf)
+
+  colnames(tdf) <- ADpep.df$ID
+  tdf <- cbind(tdf[,n], meta[,2:ncol(meta)])
+  
+  level_order <- Cond_order
+
+  ggplot(tdf, aes(x = factor(Condition, level=level_order), 
+                  y = tdf[,1], fill=Condition)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Condition), colour='black', shape = 21, 
+                width=0.08, height=0, alpha=0.5, size=2)+
+    labs(y = "log2(LVFFAEDVGSNK peptide)", x=NULL) +
+    scale_fill_manual(values=Cond_palette, name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+}
+
+h <- ipADpep(hpep.df, 8, hmeta.df) + labs(title="Abeta 17-29: Hipp") + 
+  scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+s <- ipADpep(spep.df, 8, smeta.df) + labs(title="Abeta 17-29: SMTG") + 
+  scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+i <- ipADpep(ipep.df, 8, imeta.df) + labs(title="Abeta 17-29: IPL") + 
+  scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+c <- ipADpep(cpep.df, 8, cmeta.df) + labs(title="Abeta 17-29: Caud") + 
+  scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+F1b <- ggarrange(h,s,i,c, nrow=4, legend="none")
+```
+
+
+
+
+### C) ABeta surrogate by CERAD
+
+
+```{r, warning=FALSE}
+ceradplot <- function(df, score){
+  level_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'Sporadic ADD', 'Autosomal Dominant ADD' )
+  df %>% filter(df$CERAD.Score==score) %>% 
+    ggplot(aes(x = factor(Condition, level=level_order), 
+               y = log2(V1), fill=Condition, color=Condition)) + 
+      stat_boxplot(geom = "errorbar", width = 0.2, color="black") +
+      geom_boxplot(color="black", fill="white", position="dodge", 
+                   outlier.shape = NA) +
+      geom_boxplot(alpha = 0.7, color="black", position="dodge", 
+                   outlier.shape = NA) +
+      geom_jitter(aes(fill = Condition), colour='black', shape = 21, 
+                  width=0.08, height=0, alpha=0.5, size=2)+
+      scale_fill_manual(values=Cond_palette, name = "Condition") +
+      scale_color_manual(values=Cond_palette,  name = "Condition") +
+      labs(y="log2(LVFFAEDVGSNK peptide)", x=NULL)+
+      ylim(18,32)+
+      theme_bw() +
+      theme(axis.text.x=element_blank(),axis.ticks.x=element_blank(), 
+            legend.position = "none")
+}
+
+ceradV <- function(df, pep, meta){
+  df <- df%>% filter(grepl(pep, peptide))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  tdf <- cbind(tdf, meta[,2:ncol(meta)])
+
+  C0 <- ceradplot(tdf, 0) + labs(title="C0") + theme(plot.margin = margin(t=2, l=2, b=2, r=3))
+  C2 <- ceradplot(tdf, 2) + labs(title="C2", y=NULL) + theme(axis.text.y=element_blank(), axis.ticks.y=element_blank(), plot.margin = margin(r=2, t=2, l=2, b=3))
+  C3 <- ceradplot(tdf, 3) + labs(title="C3", y=NULL) + theme(axis.text.y=element_blank(), axis.ticks.y=element_blank(), plot.margin = margin(r=2, t=2, l=2, b=3))
+  
+  ggarrange(C0, C2, C3, ncol=3,align = "v", widths = c(0.5, 1, 1))
+}
+
+#ceradV(spep.df, 'LVFFAEDVGSNK', smeta.df)
+
+h <- annotate_figure(ceradV(hpep.df, 'LVFFAEDVGSNK', hmeta.df))
+s <- annotate_figure(ceradV(spep.df, 'LVFFAEDVGSNK', smeta.df))
+i <- annotate_figure(ceradV(ipep.df, 'LVFFAEDVGSNK', imeta.df))
+c <- annotate_figure(ceradV(cpep.df, 'LVFFAEDVGSNK', cmeta.df))
+
+F1c <- ggarrange(h,s,i,c, nrow=4, align = "v", legend="none")
+
+```
+
+
+
+
+### D) Tau Protein
+
+```{r}
+TAUman <- read.csv("TAUregions.csv", header=TRUE, stringsAsFactors = FALSE)
+head(TAUman)
+
+sTAU <- cbind(TAUman[,1:5], TAUman[,grep("TZR", colnames(TAUman))])
+
+hTAU <- cbind(TAUman[,1:5], TAUman[,grep("HZR", colnames(TAUman))])
+
+iTAU <- cbind(TAUman[,1:5], TAUman[,grep("PZR", colnames(TAUman))])
+
+cTAU <- cbind(TAUman[,1:5], TAUman[,grep("CZR", colnames(TAUman))])
+
+```
+
+```{r message=FALSE, warning=FALSE, fig.height=12, fig.width=3}
+h <- plot_sum(hpro.df, 'P10636', hmeta.df) + scale_y_continuous(limits=c(-2,5)) + 
+  labs(title="TAU: Hippocampus")
+s <- plot_sum(spro.df, 'P10636', smeta.df) + scale_y_continuous(limits=c(-2,5)) + 
+  labs(title="TAU: SMTG")
+i <- plot_sum(ipro.df, 'P10636', imeta.df) + scale_y_continuous(limits=c(-2,5)) + 
+  labs(title="TAU: IPL")
+c <- plot_sum(cpro.df, 'P10636', cmeta.df) + scale_y_continuous(limits=c(-2,5)) + 
+  labs(title="TAU: CN")
+
+F1d <- ggarrange(h, s, i, c, nrow=4, common.legend = TRUE, legend="none")
+```
+
+
+### E) MTBR tau peptide 
+
+```{r}
+taupep <- function(df, res, meta){
+  tdf <- as.data.frame(t(df[,6:ncol(df)]))
+  tdf <- log2(tdf)
+
+  colnames(tdf) <- df$position
+  tdf <- cbind(tdf[,grep(res, colnames(tdf))], meta[,2:ncol(meta)])
+  
+  level_order <- Cond_order
+
+  ggplot(tdf, aes(x = factor(Condition, level=level_order), 
+                  y = tdf[,1], fill=Condition)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.08, height=0, alpha=0.5, size=2)+
+    labs(y = "log2(peptide)", x=NULL) +
+    scale_fill_manual(values=Cond_palette, name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(), axis.ticks.x=element_blank())
+}
+```
+
+```{r fig.height=10, fig.width=4}
+h <- taupep(hTAU, 369, hmeta.df) + labs(title="TAU 354-369: Hipp") + scale_y_continuous(limits=c(22, 31.5), breaks = scales::pretty_breaks(n = 5))
+
+s <- taupep(sTAU, 369, smeta.df) + labs(title="TAU 354-369: SMTG") + scale_y_continuous(limits=c(22, 31.5), breaks = scales::pretty_breaks(n = 5))
+
+i <- taupep(iTAU, 369, imeta.df) + labs(title="TAU 354-369: IPL") + scale_y_continuous(limits=c(22, 31.5), breaks = scales::pretty_breaks(n = 5))
+
+c <- taupep(cTAU, 369, cmeta.df) + labs(title="TAU 354-369: Caud") + scale_y_continuous(limits=c(22, 31.5), breaks = scales::pretty_breaks(n = 5))
+
+F1e <- ggarrange(h, s, i, c, nrow=4, common.legend = TRUE, legend="none")
+```
+ 
+
+
+
+### F) MTBR tau peptide by BRAAK
+
+```{r fig.height=12, fig.width=15, warning=FALSE}
+braakplot1 <- function(df, score){
+  level_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'Sporadic ADD', 'Autosomal Dominant ADD' )
+  df %>% filter(df$Braak.num==score) %>% 
+    ggplot(aes(x = factor(Condition, level=level_order), 
+               y = V1, fill=Condition, color=Condition)) + 
+      stat_boxplot(geom = "errorbar", width = 0.2, color="black") +
+      geom_boxplot(color="black", fill="white", position="dodge", outlier.shape = NA) +
+      geom_boxplot(alpha = 0.7, color="black", position="dodge", outlier.shape = NA) +
+      geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.08, height=0, alpha=0.5, size=2)+
+      scale_fill_manual(values=Cond_palette, name = "Condition") +
+      scale_color_manual(values=Cond_palette,  name = "Condition") +
+      labs(y=NULL, x=NULL)+
+      ylim(23.5,32)+
+      theme_bw() +
+      theme(axis.text.x=element_blank(), legend.position = "none", axis.ticks.x =element_blank())+
+      theme(legend.position = "none")
+}
+
+braakV <- function(df, res, meta){
+  tdf <- as.data.frame(t(df[,6:ncol(df)]))
+  tdf <- log2(tdf)
+  colnames(tdf) <- df$position
+  tdf <- data.frame(cbind("V1"=tdf[,grep(res, colnames(tdf))], meta[,2:ncol(meta)]))
+
+  b1 <- braakplot1(tdf, 1) + labs(title="B1", y="log2(peptide)") + theme(plot.margin = margin(r = 3, l = 1, unit = "pt"))
+  b2 <- braakplot1(tdf, 2) + labs(title="B2") + theme(axis.text.y=element_blank(), axis.ticks.y=element_blank(), plot.margin = margin(r=1, l = 1, unit = "pt"))
+  b3 <- braakplot1(tdf, 3) + labs(title="B3") + theme(axis.text.y=element_blank(), axis.ticks.y=element_blank(), plot.margin = margin(r = 1, l = 1, unit = "pt"))
+  b4 <- braakplot1(tdf, 4) + labs(title="B4") + theme(axis.text.y=element_blank(), axis.ticks.y=element_blank(), plot.margin = margin(r = 1, l = 1, unit = "pt"))
+  b5 <- braakplot1(tdf, 5) + labs(title="B5") + theme(axis.text.y=element_blank(), axis.ticks.y=element_blank(), plot.margin = margin(r = 1, l = 1, unit = "pt"))
+  b6 <- braakplot1(tdf, 6) + labs(title="B6") + theme(axis.text.y=element_blank(), axis.ticks.y=element_blank(), plot.margin = margin(r = 1, l = 3, unit = "pt"))
+
+  return(ggarrange(b1, b2, b3, b4, b5, b6, ncol=6,align = "v", widths = c(0.85, 0.85, 1.2, 1.2, 1.6, 1.6)))
+}
+
+#24,30
+h <- braakV(hTAU, 369, hmeta.df)
+
+s <- braakV(sTAU, 369, smeta.df)
+
+i <- braakV(iTAU, 369, imeta.df)
+
+c <- braakV(cTAU, 369, cmeta.df)
+
+F1f <- ggarrange(h, s, i, c, nrow=4, align = "v")
+F1f
+```
+
+
+```{r}
+F1 <- ggarrange(F1a, F1b, F1c, F1d, F1e, F1f, ncol=7, align="hv", widths=c(1.5,1.6,4,1.5,1.6,7), common.legend = FALSE, legend="bottom")
+#ggarrange(b1, b2, b3, b4, b5, b6, ncol=6,align = "v", widths = c(0.85, 0.85, 1.2, 1.2, 1.5, 1.5)))
+```
+
+
+
+# Figure 3. 
+
+### A) Heatmap
+
+```{r}
+s.pep.corr <- read.csv("smtg.ADpep.corr.csv", stringsAsFactors = FALSE)
+
+corr_htmp <- function(cor, df, meta, clus_meth){
+  sig <- cor$peptide
+  df <- df[df$peptide %in% sig, ]
+  cnames <- df$peptide
+  mdf <- as.data.frame(df[,4:ncol(df)])
+  rownames(mdf) <- cnames
+  mdf <- data.matrix(mdf)
+
+  annotation <- meta %>% select(Condition, Cognitive.Status, Age, Sex, Mutation.Gene, 
+                                    APOE.Alleles)
+  
+  rownames(annotation) <- meta[,2]
+  
+  pheatmap(mdf, border_color=NA, scale="row", annotation_col=annotation, 
+           clustering_method=clus_meth,
+           show_rownames = F, show_colnames = F, 
+           color=colorRampPalette(c("blue3", "white", "red2"))(35) )
+}
+
+
+s.corr <- s.pep.corr
+pepID <- s.corr$peptide
+s.corr <- s.corr %>% tidyr::separate(peptide, sep =" @ ", 
+                                     into=c("peptide", "protein"), remove = TRUE)
+s.corr <- cbind("peptide_id" = pepID, s.corr)
+
+sLVF <- s.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+```
+
+```{r}
+#write.csv(s.corr, "sLVF.csv")
+```
+
+```{r fig.height=12, fig.width=9}
+F3a <- corr_htmp(sLVF, spep.df, smeta.df, 'ward.D2')
+```
+
+### B) GO
+
+```{r}
+#POsitively correlated gene ontology enrichment
+
+#Negatively correlated gene ontology enrichment
+```
+
+
+clustering with AutoDom samples: TZR04, TZR30, TZR09, TZR17, TZR44, TZR03, TZR49
+
+Now adding a label calling these 7 "early Sporadic ADD"
+The rest are being labeled "late Sporadic ADD"
+(other 3 groups stay the same.)
+
+
+```{r}
+early_sAD <- c("TZR04", "TZR30", "TZR09", "TZR17", "TZR44", "TZR03", "TZR49")
+
+
+new_groups <- function(meta, new){
+  es <- meta[meta$S_pID %in% new, ]
+  es$Corr_group <- "dominant-like Sporadic ADD"
+  
+  df <- meta[!meta$S_pID %in% early_sAD, ]
+  
+  ls <- df %>% filter(Condition =="Sporadic ADD")
+  ls$Corr_group <- "dominant-unlike Sporadic ADD"
+  
+  adad <- df %>% filter(Condition =="Autosomal Dominant ADD")
+  adad$Corr_group <- "Autosomal Dominant ADD"
+
+  hadnc <- df %>% filter(Condition =="HCF/High ADNC")
+  hadnc$Corr_group <- "HCF/High ADNC"
+
+  ladnc <- df %>% filter(Condition =="HCF/Low ADNC")
+  ladnc$Corr_group <- "HCF/Low ADNC"
+  
+  new.meta <- rbind(es, ls, adad, hadnc, ladnc)
+  
+  new.meta <- new.meta[with(new.meta, order(Sample.Label)),]
+  return(new.meta)
+}
+
+smeta.new <- new_groups(smeta.df, early_sAD)
+
+hmeta.new <- new_groups(hmeta.df, early_sAD)
+
+imeta.new <- new_groups(imeta.df, early_sAD)
+
+cmeta.new <- new_groups(cmeta.df, early_sAD)
+```
+
+
+
+### D) metadata 
+
+```{r}
+sAD_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'dominant-unlike Sporadic ADD', 
+               'dominant-like Sporadic ADD', 'Autosomal Dominant ADD')
+
+sAD_palette <- c("dominant-like Sporadic ADD"="darkorange", "dominant-unlike Sporadic ADD"="gold", 
+                 "HCF/Low ADNC" = "dodgerblue3", "HCF/High ADNC" = "navyblue", 
+                 "Autosomal Dominant ADD"="orangered1")
+
+aad <- ggplot(smeta.new, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = Age, fill=Corr_group)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+                width=0.08, height=0, alpha=0.5, size=2)+
+    labs(y = "Age (yrs)", x=NULL, title="Age at death") +
+    scale_fill_manual(values= sAD_palette,
+                              name = "Condition") +
+    scale_y_continuous(limits=c(30, 105))+
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+aad
+
+F3c2 <- ggplot(smeta.new, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = last.Mmse, fill=Corr_group)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+                width=0.08, height=0, alpha=0.5, size=2)+
+    labs(y = "score", x=NULL, title="Last MMSE") +
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+F3c2
+
+
+E_geno <- smeta.new
+Sep_col <- c("A1", "A2")
+Egeno_df <- E_geno %>% separate(APOE.Alleles, sep ="_", into=Sep_col,  remove = FALSE)
+
+A1 <- cbind("allele"=Egeno_df$A1, "Corr_group"=Egeno_df$Corr_group)
+A2 <- cbind("allele"=Egeno_df$A2, "Corr_group"=Egeno_df$Corr_group)
+Egeno <- data.frame(rbind(A1, A2))
+Egeno <- na.omit(Egeno)
+
+F3c3 <- ggplot(Egeno, aes(x = factor(Corr_group, level=sAD_order)), fill=allele) +
+  geom_bar(aes(fill=allele, color=Corr_group), position="fill") +
+  scale_fill_manual(values=c("2"="grey80", "3"="grey60", "4"="grey40"), 
+                    name="Allele")+
+  scale_color_manual(values=sAD_palette, 
+                              name = "Condition", labels=NULL) +
+  labs(y="allele percentage", x=NULL, title="APOE allele frequency")+
+  theme(axis.text.x=element_blank())+
+  theme_bw()
+```
+
+
+
+```{r}
+Cshort <- substr(Egeno$Corr_group, 5,10)
+EG <- Egeno
+EG$Cshort <- Cshort
+EG$AC <- paste(EG$allele, EG$Cshort, sep="_")
+
+F3c3a <- ggplot(EG, aes(x = factor(Corr_group, level=sAD_order)), fill=AC) +
+  geom_bar(aes(fill=AC), position="fill",show.legend = FALSE) +
+  scale_fill_manual(values=c("2_somal "="#ffa98f", "3_somal "="#ff7348", "4_somal "="#ff4500",
+                             "3_nant-l"="#ffae55", "4_nant-l"="#ff8c00",
+                             "3_nant-u"="#ffe36e", "4_nant-u"="#f7c800", 
+                             "3_High A"="#46469e", "4_High A"="#000080",
+                             "2_Low AD"="#81bdea", "3_Low AD"="#5098d3", "4_Low AD"="#1874cd"),
+                    name="Allele")+
+  labs(y="allele percentage", x=NULL, title="APOE allele frequency")+
+  theme(axis.text.x=element_blank(), axis.ticks.x=element_blank())+
+  theme_bw()
+F3c3a
+
+Ecounts <- count(EG, AC)
+Ecounts
+```
+
+al  |2    |3    |4    |T    |E4%
+L   |2    |14   |2    |18   |2/18
+H   |0    |16   |6    |22   |6/22
+La  |0    |19   |3    |22   |3/22
+E   |0    |10   |4    |14   |4/14
+AD  |3    |25   |6    |34   |6/34
+
+
+```{r}
+
+ggplot(smeta.new, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = PMI.hrs, fill=Corr_group)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+                width=0.07, alpha=0.5, size=3)+
+    labs(y = "Post-mortem interval (hrs)", x=NULL) +
+    scale_fill_manual(values= sAD_palette,
+                              name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+
+elS <- smeta.new %>% filter(grepl("Sporadic", Corr_group))
+
+t.test(Age ~ as.factor(Corr_group), data=elS)
+
+t.test(last.Mmse ~ as.factor(Corr_group), data=elS)
+
+t.test(PMI.hrs ~ as.factor(Corr_group), data=elS)
+```
+
+
+```{r}
+wilcox.test(Age ~ as.factor(Corr_group), data=elS)
+wilcox.test(last.Mmse ~ as.factor(Corr_group), data=elS)
+wilcox.test(PMI.hrs ~ as.factor(Corr_group), data=elS)
+```
+
+
+```{r eval = FALSE}
+
+ggplot(smeta.new, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = micro_AmyloidAngiopathyOccipitalLobe_ID, fill=Corr_group)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, alpha=0.5, size=3, width=0.2, height=0)+
+    #labs(y = "Post-mortem interval (hrs)", x=NULL) +
+    scale_fill_manual(values= sAD_palette,
+                              name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+
+
+ggplot(smeta.new, aes(x = micro_AmyloidAngiopathyOccipitalLobe_ID, fill=factor(Corr_group, level=sAD_order), group=factor(Corr_group, level=sAD_order))) +
+    geom_bar(position=position_dodge(), alpha=0.7)+
+    #stat_boxplot(geom = "errorbar", width = 0.2) +
+    #geom_boxplot(fill="white", outlier.shape=NA) +
+    #geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    #geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+    #            width=0.07, alpha=0.5, size=3)+
+    #labs(y = "Post-mortem interval (hrs)", x=NULL) +
+    scale_fill_manual(values= sAD_palette,
+                              name = "Condition") +
+    theme_bw()
+
+
+ggplot(smeta.new, aes(x = GE_atherosclerosis_ID, fill=factor(Corr_group, level=sAD_order), group=factor(Corr_group, level=sAD_order))) +
+    geom_bar(position=position_dodge(), alpha=0.7)+
+    #stat_boxplot(geom = "errorbar", width = 0.2) +
+    #geom_boxplot(fill="white", outlier.shape=NA) +
+    #geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    #geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+    #            width=0.07, alpha=0.5, size=3)+
+    #labs(y = "Post-mortem interval (hrs)", x=NULL) +
+    scale_fill_manual(values= sAD_palette,
+                              name = "Condition") +
+    theme_bw()
+
+```
+
+
+
+# Supplemental Table 2
+ 
+
+```{r}
+meta <- smeta.new %>% filter(grepl("Sporadic ADD", Condition))
+
+library(Gmisc, quietly = TRUE)
+#Function to write out statistics: number of samples in each category & (percent of total) -or- mean & (sd)
+getTable1Stats <- function(x, digits = 2, ...){
+  getDescriptionStatsBy(x = x, 
+                        by = meta$Corr_group,
+                        digits = digits,
+                        continuous_fn = describeMean,
+                        header_count = TRUE,
+                        statistics = TRUE,
+                        ...)
+  
+}
+
+#generating lists for each category of interest
+t1 <- list()
+
+t1[["Sex"]] <- getTable1Stats(meta$Sex)
+t1[["Age"]] <- getTable1Stats(meta$Age)
+t1[["last MMSE"]] <- getTable1Stats(meta$last.Mmse)
+t1[["PMI (hrs)"]] <- getTable1Stats(meta$PMI.hrs)
+t1[["APOE genotype"]] <- getTable1Stats(meta$APOE.Alleles)
+t1[["Braak score"]] <- getTable1Stats(meta$Braak.num)
+t1[["CERAD score"]] <- getTable1Stats(meta$CERAD.Score)
+t1[["micro"]] <- getTable1Stats(meta$micro_AmyloidAngiopathyOccipitalLobe_ID)
+t1[["GE"]] <- getTable1Stats(meta$GE_atherosclerosis_ID)
+
+#merging statistics into a output table
+mergeDesc(t1, 
+          htmlTable_args = list(css.rgroup=""))
+```
+
+
+
+
+
+
+#Figure 4. Clustering, ABeta & Tau peptide abundance
+
+
+
+```{r}
+c.pep.corr <- read.csv("caud.ADpep.corr.csv", stringsAsFactors = FALSE)
+h.pep.corr <- read.csv("hipp.ADpep.corr.csv", stringsAsFactors = FALSE)
+i.pep.corr <- read.csv("ipl.ADpep.corr.csv", stringsAsFactors = FALSE)
+```
+
+
+### A) PCAs
+
+
+```{r}
+### A) PCA on correlated peptides
+
+plot_corr_pca <- function(cor, df, meta){
+  sig <- cor$peptide
+  df <- df[df$peptide %in% sig, ]
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- df$peptide
+  tdf <- log2(tdf)
+  tdf <- as.data.frame(cbind("Corr_group"=meta$Corr_group, tdf))
+  pca <- prcomp(tdf[,2:ncol(tdf)], scale=T)
+  
+  p1 <- autoplot(pca, data=tdf, colour='black', fill='Corr_group', 
+                 size=3, shape='Corr_group') + 
+    geom_hline(yintercept=0, alpha=0.2, linetype="dashed")+
+    geom_vline(xintercept=0, alpha=0.2, linetype="dashed")+
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    scale_shape_manual(values=c(21,22,23,24,25), name = "Condition")+
+    theme_classic() +
+    theme(panel.border=element_rect(colour = "black", fill = NA))
+  
+  p1
+}
+  
+
+### B) PCA on all peptides
+plot_pca <- function(df, meta){
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- df$peptide
+  tdf <- log2(tdf)
+  tdf <- as.data.frame(cbind("Corr_group"=meta$Corr_group, tdf))
+  pca <- prcomp(tdf[,2:ncol(tdf)], scale=T)
+  
+  p1 <- autoplot(pca, data=tdf, colour="black", fill='Corr_group', 
+                 size=3, shape='Corr_group') + 
+    geom_hline(yintercept=0, alpha=0.2, linetype="dashed")+
+    geom_vline(xintercept=0, alpha=0.2, linetype="dashed")+
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    scale_shape_manual(values=c(21,22,23,24,25), name = "Condition")+
+    theme_classic() +
+    theme(panel.border=element_rect(colour = "black", fill = NA))
+
+  p1
+}
+
+#SMTG
+SF3a<- plot_corr_pca(sLVF, spep.df, smeta.new) + labs(title="SMTG - AB correlated peptides")
+SF3b<-plot_pca(spep.df, smeta.new)  + labs(title="SMTG - all peptides")
+
+#Hipp
+h.corr <- h.pep.corr
+pepID <- h.corr$peptide
+h.corr <- h.corr %>% tidyr::separate(peptide, sep =" @ ", into=c("peptide", "protein"), 
+                                     remove = TRUE)
+h.corr <- cbind("peptide_id" = pepID, h.corr)
+
+hLVF <- h.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+
+SF3c<- plot_corr_pca(hLVF, hpep.df, hmeta.new) + labs(title="Hipp - AB correlated peptides")
+SF3d <- plot_pca(hpep.df, hmeta.new) + labs(title="Hipp - all peptides")
+
+#IPL
+i.corr <- i.pep.corr
+pepID <- i.corr$peptide
+i.corr <- i.corr %>% tidyr::separate(peptide, sep =" @ ", into=c("peptide", "protein"), 
+                                     remove = TRUE)
+i.corr <- cbind("peptide_id" = pepID, i.corr)
+
+iLVF <- i.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+
+SF3e<- plot_corr_pca(iLVF, ipep.df, imeta.new) + labs(title="IPL - AB correlated peptides")
+SF3f <- plot_pca(ipep.df, imeta.new)+ labs(title="IPL - all peptides")
+
+#Caudate
+c.corr <- c.pep.corr
+pepID <- c.corr$peptide
+c.corr <- c.corr %>% tidyr::separate(peptide, sep =" @ ", into=c("peptide", "protein"), 
+                                     remove = TRUE)
+c.corr <- cbind("peptide_id" = pepID, c.corr)
+
+cLVF <- c.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+
+SF3g<- plot_corr_pca(cLVF, cpep.df, cmeta.new) + labs(title="Caudate - AB correlated peptides")
+SF3h <- plot_pca(cpep.df, cmeta.new) + labs(title="Caudate - all peptides")
+
+```
+
+
+```{r fig.width=12, fig.height=6}
+SF3 <- ggarrange(SF3d, SF3c, SF3b, SF3a, SF3f, SF3e, SF3h, SF3g, nrow=2, ncol=4, common.legend=TRUE, legend="bottom", 
+                   align="hv")
+SF3
+```
+
+
+```{r}
+SF3 <- ggarrange(SF3d, SF3b, SF3f, SF3h, nrow=2, ncol=4, common.legend=TRUE, legend="bottom", 
+                   align="hv")
+SF3
+```
+
+
+```{r}
+h<- plot_corr_pca(hLVF, hpep.df, hmeta.new) + labs(title="Hipp - AB correlated peptides") + 
+  scale_x_continuous(limits=c(-0.4,0.4)) + scale_y_continuous(limits=c(-0.4,0.4))
+s<- plot_corr_pca(sLVF, spep.df, smeta.new) +
+  scale_x_continuous(limits=c(-0.4,0.4)) + scale_y_continuous(limits=c(-0.4,0.4))
+i<- plot_corr_pca(iLVF, ipep.df, imeta.new) + 
+  scale_x_continuous(limits=c(-0.55,0.55)) + scale_y_continuous(limits=c(-0.55,0.55))
+c<- plot_corr_pca(cLVF, cpep.df, cmeta.new) +
+  scale_x_continuous(limits=c(-0.55,0.55)) + scale_y_continuous(limits=c(-0.55,0.55))
+
+F3a <- ggarrange(h, s, i, c, nrow=4, legend = "none", align="hv")
+F3a
+```
+
+
+```{r}
+ha<- plot_pca(hpep.df, hmeta.new) + labs(title="Hipp - all peptides") + 
+  scale_x_continuous(limits=c(-0.61,0.6)) + scale_y_continuous(limits=c(-0.6,0.6))
+sa<- plot_pca(spep.df, smeta.new) + labs(title="SMTG") +
+  scale_x_continuous(limits=c(-0.4,0.4)) + scale_y_continuous(limits=c(-0.4,0.4))
+ia<- plot_pca(ipep.df, imeta.new) + 
+  scale_x_continuous(limits=c(-0.5,0.5)) + scale_y_continuous(limits=c(-0.5,0.5))
+ca<- plot_pca(cpep.df, cmeta.new) +
+  scale_x_continuous(limits=c(-0.55,0.55)) + scale_y_continuous(limits=c(-0.55,0.55))
+
+SF3 <- ggarrange(ha, sa, ia, ca, h, s, i, c, nrow=2, ncol=4, common.legend=TRUE, legend="bottom", 
+                   align="hv")
+```
+
+
+
+
+### B) Abeta surrogate
+
+```{r}
+cgADpep <- function(df, n, meta){
+  df <- df %>% filter(grepl(paste(ADpep, collapse="|"), peptide))
+  df <- df %>% filter(!grepl("KK|RK|KSG|RL", peptide))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  
+  tdf <- log2(tdf)
+  #tdf <- scale(tdf)
+
+  colnames(tdf) <- ADpep.df$ID
+  tdf <- cbind(tdf[,n], meta[,2:ncol(meta)])
+
+  ggplot(tdf, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = tdf[,1], fill=Corr_group)) +
+    #geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+                width=0.07, height=0,  alpha=0.5, size=2.5)+
+    labs(y = NULL, x=" ") +
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Group") +
+    scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))+
+    theme_bw()
+}
+
+
+h <- cgADpep(hpep.df, 8, hmeta.new) + labs(title="Abeta 17-28", y="log2(peptide abundance)")
+s <- cgADpep(spep.df, 8, smeta.new) + theme(axis.ticks.y=element_blank())
+i <- cgADpep(ipep.df, 8, imeta.new) + theme(axis.ticks.y=element_blank())
+c <- cgADpep(cpep.df, 8, cmeta.new) + theme(axis.ticks.y=element_blank())
+
+F3b <- ggarrange(h,s,i,c, ncol=1, nrow=4, legend="none", align=c("hv"))
+```
+
+
+
+
+### C) MTBR Tau
+
+
+```{r}
+taupep_sad <- function(df, res, meta){
+  tdf <- as.data.frame(t(df[,6:ncol(df)]))
+  tdf <- log2(tdf)
+
+  colnames(tdf) <- df$position
+  tdf <- cbind(tdf[,grep(res, colnames(tdf))], meta[,2:ncol(meta)])
+  
+  level_order <- sAD_order
+
+  ggplot(tdf, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = tdf[,1], fill=Corr_group)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, width=0.08, height=0, alpha=0.5, size=2.5)+
+    labs(y = "log2(peptide)", x=" ", title=" ") +
+    scale_fill_manual(values=sAD_palette, name = "Group") +
+    theme_bw()
+}
+
+h <- taupep_sad(hTAU, 195, hmeta.new) + labs(title="TAU 195-209: Hipp") + scale_y_continuous(limits=c(26, 29.5), breaks = scales::pretty_breaks(n = 5))
+
+s <- taupep_sad(sTAU, 195, smeta.new) + scale_y_continuous(limits=c(26, 29.5), breaks = scales::pretty_breaks(n = 4))
+
+i <- taupep_sad(iTAU, 195, imeta.new) + scale_y_continuous(limits=c(26, 29.5), breaks = scales::pretty_breaks(n = 4))
+
+c <- taupep_sad(cTAU, 195, cmeta.new) + scale_y_continuous(limits=c(26, 29.5), breaks = scales::pretty_breaks(n = 4))
+
+F3c <- ggarrange(h, s, i, c, nrow=4, legend="none")
+
+h <- taupep_sad(hTAU, 369, hmeta.new) + labs(title="TAU 354-369: Hipp") + scale_y_continuous(limits=c(22, 31.5), breaks = scales::pretty_breaks(n = 4))
+
+s <- taupep_sad(sTAU, 369, smeta.new) + scale_y_continuous(limits=c(22, 31.5), breaks = scales::pretty_breaks(n = 4))
+
+i <- taupep_sad(iTAU, 369, imeta.new) + scale_y_continuous(limits=c(22, 31.5), breaks = scales::pretty_breaks(n = 4))
+
+c <- taupep_sad(cTAU, 369, cmeta.new) + scale_y_continuous(limits=c(22, 31.5), breaks = scales::pretty_breaks(n = 4))
+
+F3d <- ggarrange(h, s, i, c, nrow=4, legend="none")
+```
+
+
+### E) APOE
+
+```{r}
+h <- cgADpep(hpep.df, 3, hmeta.new) + labs(title="ApoE 199-207", y="log2(peptide abundance)") + scale_y_continuous(limits=c(24, 29), breaks = scales::pretty_breaks(n = 3))
+s <- cgADpep(spep.df, 3, smeta.new) + scale_y_continuous(limits=c(24, 29), breaks = scales::pretty_breaks(n = 3))
+i <- cgADpep(ipep.df, 3, imeta.new) + scale_y_continuous(limits=c(24, 29), breaks = scales::pretty_breaks(n = 3))
+c <- cgADpep(cpep.df, 3, cmeta.new) + scale_y_continuous(limits=c(24, 29), breaks = scales::pretty_breaks(n = 3))
+
+F3e <- ggarrange(h,s,i,c, ncol=1, nrow=4, legend="none", align=c("hv"))
+
+F3 <- ggarrange(F3a, F3b, F3c, F3d, F3e, ncol=5, align="hv", widths=c(1, 0.6, 0.6, 0.6, 0.6))
+```
+
+
+
+
+#### Differential abundance
+
+coefficient | Contrast    | Description
+------------|-------------|--------------------------------
+coef 1      | ADADD-ESADD | AutoDom AD - Early sporadic
+coef 2      | ADADD-LSADD | AutoDom AD - Late sporadic
+coef 3      | ADADD-HADNC | AutoDom AD - High ADNC
+coef 4      | ADADD-LADNC | AutoDom AD - Low ADNC
+coef 5      | ESADD-LSADD | Early sporadic - Late sporadic
+coef 6      | ESADD-HADNC | Early sporadic - High ADNC
+coef 7      | ESADD-LADNC | Early sporadic - Low ADNC
+coef 8      | LSADD-HADNC | Late sporadic - High ADNC
+coef 9      | LSADD-LADNC | Late sporadic - Low ADNC
+coef 10     | HADNC-LADNC | High ADNC - Low ADNC 
+
+
+```{r}
+##Perform limma differential abundance analysis on the peptide level
+peptide_5group_limma <- function(df, meta){
+  df <- df
+  meta <- meta
+  design <- model.matrix(~0+ factor(meta$Corr_group, level=c('Autosomal Dominant ADD', 
+                                                             'early Sporadic ADD', 'HCF/High ADNC', 
+                                                             'HCF/Low ADNC', 'late Sporadic ADD')))
+  colnames(design) <- c('ADADD', 'ESADD', 'HADNC', 'LADNC', 'LSADD')
+  
+  cnames <- df$peptide_id
+  smdf <- as.data.frame(df[,4:ncol(df)])
+  rownames(smdf) <- cnames
+  smdf <- data.matrix(smdf)
+  l2smdf <- log2(smdf)
+  fit <- lmFit(l2smdf, design)
+  contrast.matrix <- makeContrasts(ADADD-ESADD, ADADD-LSADD, ADADD-HADNC, 
+                                   ADADD-LADNC, ESADD-LSADD, ESADD-HADNC, 
+                                   ESADD-LADNC, LSADD-HADNC, LSADD-LADNC, 
+                                   HADNC-LADNC, levels=design)
+  fits <- contrasts.fit(fit, contrast.matrix)
+  fits <- eBayes(fits)
+
+  results <- decideTests(fits)
+  return(fits)
+}
+
+
+##create a table with the comparison and the number of entries with adj.P.Val <0.5
+comp5_sig <- function(f, r){
+    m <- vector("integer", r)
+    for(i in seq_len(r)) {
+        t <- topTable(f, coef=i, adjust="BH", n=Inf)
+        s <- sum(t$adj.P.Val < 0.05, na.rm=TRUE)
+        m[i] <- s
+    }
+    df <- as.data.frame(cbind("comparison"=c('adAD v. EsAD', 'adAD v. LsAD', 
+                                             'adAD v. HhNC', 'adAD v. HlNC', 
+                                             'EsAD v. LsAD', 'EsAD v. HhNC', 
+                                             'EsAD v. HlNC', 'LsAD v. HhNC', 
+                                             'LsAD v. HlNC', 'HhNC v. HlNC'), "n sig"=m))
+    return(df)
+}
+
+
+```
+
+
+Peptide
+```{r}
+spep.5limma <- peptide_5group_limma(spep.df, smeta.new)
+sig <- topTable(spep.5limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp5_sig(spep.5limma, 10)
+
+sESLS <- topTable(spep.5limma, coef=5, adjust="BH", n=Inf)
+
+```
+
+
+#### Supplemental figure3.
+
+```{r}
+test <- cbind("peptide"=rownames(sESLS), sESLS)
+peps_f3 <- test %>% filter(grepl('LVFFAE|SGYSSPG|NITHVPGGGNKK|LLGHK|VESLEQ', peptide))
+
+
+#write.csv(sAES, "smtg_adADvEsAD.csv")
+#write.csv(sALS, "smtg_adADvLsAD.csv")
+#write.csv(sAHN, "smtg_adADvHhNC.csv")
+#write.csv(sALN, "smtg_adADvHlNC.csv")
+
+#write.csv(sESLS, "smtg_EsADvLsAD.csv")
+#write.csv(sESHN, "smtg_EsADvHhNC.csv")
+#write.csv(sESLN, "smtg_EsADvHlNC.csv")
+
+#write.csv(sLSHN, "smtg_LsADvHhNC.csv")
+#write.csv(sLSLN, "smtg_LsADvHlNC.csv")
+
+#write.csv(sHNLN, "smtg_HhNCvHlNC.csv")
+
+h.pep.corr <- read.csv("G:/Shared drives/Deanna Plubell/AD_brain/Subtype_manuscript/hipp.ADpep.corr.csv", stringsAsFactors = FALSE)
+i.pep.corr <- read.csv("G:/Shared drives/Deanna Plubell/AD_brain/Subtype_manuscript/ipl.ADpep.corr.csv", stringsAsFactors = FALSE)
+c.pep.corr <- read.csv("G:/Shared drives/Deanna Plubell/AD_brain/Subtype_manuscript/caud.ADpep.corr.csv", stringsAsFactors = FALSE)
+```
+
+
+
+
+
+# Figure 5. APP and Tau peptides
+
+```{r}
+updatedsummarySE <- function(data=NULL, conf.interval=.95, .drop=TRUE) {
+    library(dplyr)
+    
+    datac <- data %>% group_by(Condition, position) %>% dplyr::summarize(
+        N=n(),
+        mean=mean(z_score, na.rm=TRUE),
+        sd=sd(z_score,na.rm=TRUE),
+        se=sd/sqrt(N)
+        )
+    ciMult <- qt(conf.interval/2 + .5, datac$N-1)
+    datac$ci <- datac$se * ciMult
+
+    return(datac)
+}
+```
+
+
+### A) APP peptides
+
+```{r}
+APPman <- read.csv("APPregions_int.csv", header=TRUE, stringsAsFactors = FALSE)
+
+sAPP <- cbind(APPman[,1:6], APPman[,grep("TZR", colnames(APPman))])
+
+hAPP <- cbind(APPman[,1:6], APPman[,grep("HZR", colnames(APPman))])
+
+iAPP <- cbind(APPman[,1:6], APPman[,grep("PZR", colnames(APPman))])
+
+cAPP <- cbind(APPman[,1:6], APPman[,grep("CZR", colnames(APPman))])
+
+newAPP <- function(df, meta){
+  rownames(df) <- df$position
+  df <- subset(df, subset=(Include =='T'))
+  df <- data.frame(t(df %>% select_if(is.double)))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Corr_group, sdf))
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  return(sum.df)
+}  
+
+plotAPP <- function(df){ 
+  ggplot(df, aes(x = position, y = mean, g=factor(Condition, levels=sAD_order), fill=factor(Condition, levels=sAD_order))) +
+    geom_bar(size=0.7, alpha=0.8, color="black", stat="identity", 
+             position = position_dodge(), show.legend = FALSE, width=0.8) +
+    geom_errorbar(aes(ymin=mean-se, ymax=mean+se), color='black', width=.2,
+                  position=position_dodge(.8)) +
+    scale_fill_manual(name="Condition", values=sAD_palette) +
+    labs(x="Peptide", y="z-score") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1), axis.title.x=element_blank())
+}
+
+
+h <- newAPP(hAPP, hmeta.new)
+s <- newAPP(sAPP, smeta.new)
+i <- newAPP(iAPP, imeta.new)
+c <- newAPP(cAPP, cmeta.new)
+
+hp <- plotAPP(h) + scale_y_continuous(limits=c(-1.2, 4)) + 
+  theme(axis.text.x=element_blank()) + 
+  theme(plot.margin = margin(r = 3, l = 1, t=2,b=2, unit = "pt"))
+sp <- plotAPP(s) + scale_y_continuous(limits=c(-1.2, 1.8)) + theme(axis.text.x=element_blank())
+ip <- plotAPP(i) + scale_y_continuous(limits=c(-1.2, 1.8)) + theme(axis.text.x=element_blank())
+cp <- plotAPP(c) + scale_y_continuous(limits=c(-1.2, 1.8))
+
+
+F4a <- ggarrange(hp, sp, ip, cp, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+```
+
+
+### B) Tau peptides
+
+
+```{r}
+TAUman <- read.csv("TAUregions.csv", header=TRUE, stringsAsFactors = FALSE)
+
+sTAU <- cbind(TAUman[,1:5], TAUman[,grep("TZR", colnames(TAUman))])
+
+hTAU <- cbind(TAUman[,1:5], TAUman[,grep("HZR", colnames(TAUman))])
+
+iTAU <- cbind(TAUman[,1:5], TAUman[,grep("PZR", colnames(TAUman))])
+
+cTAU <- cbind(TAUman[,1:5], TAUman[,grep("CZR", colnames(TAUman))])
+
+#Includes just unique, fully tryptic peptides in the canonical 441 sequence.
+newTAU_s <- function(df, meta){
+  rownames(df) <- df$position
+  df <- subset(df, subset=(include =='T'))
+  df <- data.frame(t(df[,6:ncol(df)]))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Corr_group, sdf))
+  
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  return(sum.df)
+}
+
+plotTaus <- function(df){
+    ggplot(df, aes(x = position, y = mean, g=factor(Condition, levels=sAD_order), fill=factor(Condition, levels=sAD_order))) +
+    geom_bar(size=0.7, alpha=0.8, color="black", stat="identity", 
+             position = position_dodge(), show.legend = FALSE) +
+    geom_errorbar(aes(ymin=mean-se, ymax=mean+se), color='black', width=.2,
+                  position=position_dodge(.9)) +
+    scale_fill_manual(name="Condition", values=sAD_palette) +
+    labs(x="Peptide", y="z-score") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1), axis.title.x = element_blank())
+}
+
+h <- newTAU_s(hTAU, hmeta.new)
+s <- newTAU_s(sTAU, smeta.new)
+i<- newTAU_s(iTAU, imeta.new)
+c <- newTAU_s(cTAU, cmeta.new)
+
+hp <- plotTaus(h) + scale_y_continuous(limits=c(-1, 4)) + theme(axis.text.x=element_blank())
+sp <- plotTaus(s) + scale_y_continuous(limits=c(-1, 2)) + theme(axis.text.x=element_blank())
+ip <- plotTaus(i) + scale_y_continuous(limits=c(-1, 2))+ theme(axis.text.x=element_blank())
+cp <- plotTaus(c) + scale_y_continuous(limits=c(-1, 2))
+
+F4b <- ggarrange(hp, sp, ip, cp, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+```
+
+
+```{r}
+F4 <- ggarrange(F4a, F4b, ncol=2, align="hv", legend="bottom", common.legend=TRUE, widths=c(0.6F4, 1))
+```
+
+
+### Supplemental figure APP & Tau all
+
+
+```{r}
+suppAPP <- function(df, meta){
+  rownames(df) <- df$position
+  df <- data.frame(t(df %>% select_if(is.double)))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Corr_group, sdf))
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  return(sum.df)
+}  
+```
+
+
+```{r warning=FALSE}
+h <- plotAPP(suppAPP(hAPP, hmeta.new)) + scale_y_continuous(limits=c(-1.2, 4)) + theme(axis.text.x=element_blank())
+s <- plotAPP(suppAPP(sAPP, smeta.new)) + scale_y_continuous(limits=c(-1.2, 1.8)) + theme(axis.text.x=element_blank())
+i <- plotAPP(suppAPP(iAPP, imeta.new)) + scale_y_continuous(limits=c(-1.2, 1.8)) + theme(axis.text.x=element_blank())
+c <- plotAPP(suppAPP(cAPP, cmeta.new)) + scale_y_continuous(limits=c(-1.2, 1.5)) 
+
+SFApp <- ggarrange(h, s, i, c, nrow=4, common.legend = TRUE, legend = "bottom", align ="hv")
+
+#Includes just unique, fully tryptic peptides in the canonical 441 sequence.
+suppTAU_s <- function(df, meta){
+  rownames(df) <- df$position
+  df <- data.frame(t(df[,6:ncol(df)]))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Corr_group, sdf))
+  
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  return(sum.df)
+}
+
+```
+
+
+```{r fig.height=12, fig.width=5, warning=FALSE}
+h <- plotTaus(suppTAU_s(hTAU, hmeta.new)) + scale_y_continuous(limits=c(-1, 4)) + theme(axis.text.x=element_blank())
+s <- plotTaus(suppTAU_s(sTAU, smeta.new)) + scale_y_continuous(limits=c(-1, 2)) + theme(axis.text.x=element_blank())
+i<- plotTaus(suppTAU_s(iTAU, imeta.new)) + scale_y_continuous(limits=c(-1, 2)) + theme(axis.text.x=element_blank())
+c <- plotTaus(suppTAU_s(cTAU, cmeta.new)) + scale_y_continuous(limits=c(-1, 2))
+
+
+SFTau <- ggarrange(h, s, i, c, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+
+SFAnT <- ggarrange(SFApp, SFTau, ncol=2, align="hv", widths=c(0.6, 1))
+```
+
+
+
+
+
+
+# ---- OLD FIGURE CONFIGS ----
+# Figure 1. APP abundance
+
+```{r}
+APPman <- read.csv("APPregions_int.csv", header=TRUE, stringsAsFactors = FALSE)
+
+sAPP <- cbind(APPman[,1:6], APPman[,grep("TZR", colnames(APPman))])
+
+hAPP <- cbind(APPman[,1:6], APPman[,grep("HZR", colnames(APPman))])
+
+iAPP <- cbind(APPman[,1:6], APPman[,grep("PZR", colnames(APPman))])
+
+cAPP <- cbind(APPman[,1:6], APPman[,grep("CZR", colnames(APPman))])
+
+head(cAPP)
+
+```
+
+
+
+```{r}
+updatedsummarySE <- function(data=NULL, conf.interval=.95, .drop=TRUE) {
+    library(dplyr)
+    
+    datac <- data %>% group_by(Condition, position) %>% dplyr::summarize(
+        N=n(),
+        mean=mean(z_score, na.rm=TRUE),
+        sd=sd(z_score,na.rm=TRUE),
+        se=sd/sqrt(N)
+        )
+    ciMult <- qt(conf.interval/2 + .5, datac$N-1)
+    datac$ci <- datac$se * ciMult
+
+    return(datac)
+}
+```
+
+
+```{r}
+manualAPP <- function(df, meta){
+  rownames(df) <- df$position
+  df <- data.frame(t(df %>% select_if(is.double)))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Condition, sdf))
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  
+  ggplot(sum.df, aes(x = position, y = mean, g=factor(Condition, levels=Cond_order), fill=factor(Condition, levels=Cond_order))) +
+    geom_bar(size=0.7, alpha=0.8, color="black", stat="identity", 
+             position = position_dodge(), show.legend = FALSE) +
+    geom_errorbar(aes(ymin=mean-se, ymax=mean+se), color='black', width=.2,
+                  position=position_dodge(.9)) +
+    scale_fill_manual(name="Condition", values=Cond_palette) +
+    labs(x="Peptide", y="z-score") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+```
+
+
+
+```{r fig.height=12, fig.width=5}
+hm <- manualAPP(hAPP, hmeta.df)
+sm <- manualAPP(sAPP, smeta.df)
+im <- manualAPP(iAPP, imeta.df)
+cm <- manualAPP(cAPP, cmeta.df)
+
+ggarrange(hm, sm, im, cm, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+
+```
+
+```{r}
+head(sAPP)
+```
+
+
+
+```{r}
+df<-sAPP
+meta<-smeta.df
+
+rownames(df) <- df$position
+df <- subset(df, subset=(Include !='F|N'))
+head(df)
+df <- data.frame(t(df %>% select_if(is.double)))
+head(df)
+sdf <- data.frame(scale(df))
+head(sdf)
+df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Condition, sdf))
+head(df)
+df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+head(df)
+  
+sum.df <- updatedsummarySE(df)
+head(sum.df)
+```
+
+
+
+```{r fig.height=10, fig.width=5}
+manualAPP_s <- function(df, meta){
+  rownames(df) <- df$position
+  #df <- df['Include' == "T"]
+  df <- subset(df, subset=(Include =='T'))
+  df <- data.frame(t(df %>% select_if(is.double)))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Condition, sdf))
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  
+  ggplot(sum.df, aes(x = position, y = mean, g=factor(Condition, levels=Cond_order), fill=factor(Condition, levels=Cond_order))) +
+    geom_bar(size=0.7, alpha=0.8, color="black", stat="identity", 
+             position = position_dodge(), show.legend = FALSE) +
+    geom_errorbar(aes(ymin=mean-se, ymax=mean+se), color='black', width=.2,
+                  position=position_dodge(.9)) +
+    scale_fill_manual(name="Condition", values=Cond_palette) +
+    labs(x="Peptide", y="z-score") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+hm <- manualAPP_s(hAPP, hmeta.df)
+sm <- manualAPP_s(sAPP, smeta.df)
+im <- manualAPP_s(iAPP, imeta.df)
+cm <- manualAPP_s(cAPP, cmeta.df)
+
+F4a_s<-ggarrange(hm, sm, im, cm, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+
+```
+
+```{r fig.height=10, fig.width=5}
+manualAPP_sn <- function(df, meta){
+  rownames(df) <- df$position
+  #df <- df['Include' == "T"]
+  df <- subset(df, subset=(Include !="F"))
+  df <- data.frame(t(df %>% select_if(is.double)))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Condition, sdf))
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  
+  ggplot(sum.df, aes(x = position, y = mean, g=factor(Condition, levels=Cond_order), fill=factor(Condition, levels=Cond_order))) +
+    geom_bar(size=0.7, alpha=0.8, color="black", stat="identity", 
+             position = position_dodge(), show.legend = FALSE) +
+    geom_errorbar(aes(ymin=mean-se, ymax=mean+se), color='black', width=.2,
+                  position=position_dodge(.9)) +
+    scale_fill_manual(name="Condition", values=Cond_palette) +
+    labs(x="Peptide", y="z-score") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+hm <- manualAPP_sn(hAPP, hmeta.df)
+sm <- manualAPP_sn(sAPP, smeta.df)
+im <- manualAPP_sn(iAPP, imeta.df)
+cm <- manualAPP_sn(cAPP, cmeta.df)
+
+ggarrange(hm, sm, im, cm, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+
+```
+
+
+
+
+
+
+
+
+```{r}
+##Function to extract protein data, format it and plot it by group as a boxplot
+plot_sum <- function(df, prot, meta){
+  df <- df %>% filter(str_detect(protein, prot))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- tdf$protein
+  tdf[,1] <- scale(tdf[,1])
+  tdf <- as.data.frame(cbind(tdf, "Condition" = meta[,3]))
+  
+  level_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'Sporadic ADD', 'Autosomal Dominant ADD')
+  
+  ggplot(tdf, aes(x = factor(Condition, level=Cond_order), 
+                  y = tdf[,1], fill=as.factor(Condition))) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.08, alpha=0.5, size=2)+
+    labs(title= prot, y = "z-score protein abundance", x=NULL) +
+    scale_fill_manual(values=Cond_palette, 
+                      name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+}
+
+```
+
+
+
+```{r}
+##Function to extract protein data, format it and plot it by group as a boxplot
+plot_sum2 <- function(df, prot, meta){
+  df <- df %>% filter(str_detect(protein, prot))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- tdf$protein
+  tdf[,1] <- scale(log2(tdf[,1]))
+  tdf <- as.data.frame(cbind(tdf, "Condition" = meta[,3]))
+  
+  level_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'Sporadic ADD', 'Autosomal Dominant ADD')
+  
+  ggplot(tdf, aes(x = factor(Condition, level=Cond_order), 
+                  y = tdf[,1], fill=as.factor(Condition))) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.08, alpha=0.5, size=2)+
+    labs(title= prot, y = "z-score protein abundance", x=NULL) +
+    scale_fill_manual(values=Cond_palette, 
+                      name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+}
+
+h2 <- plot_sum2(hpro.df, 'P05067', hmeta.df) #+ scale_y_continuous(limits=c(-1.2, 5.2)) + labs(title="APP: Hippocampus")
+h2
+```
+
+### B) APP protein
+
+```{r fig.width=4, fig.height=10}
+#Calling plotting function for each brain region
+h <- plot_sum(hpro.df, 'P05067', hmeta.df) + scale_y_continuous(limits=c(-1.2, 5.2)) + labs(title="APP: Hippocampus")
+s <- plot_sum(spro.df, 'P05067', smeta.df) + scale_y_continuous(limits=c(-1.2, 5.2)) + labs(title="APP: SMTG")
+i <- plot_sum(ipro.df, 'P05067', imeta.df) + scale_y_continuous(limits=c(-1.2, 5.3)) + labs(title="APP: IPL")
+c <- plot_sum(cpro.df, 'P05067', cmeta.df) + scale_y_continuous(limits=c(-1.2, 5.2)) + labs(title="APP: CN")
+
+F1b <- ggarrange(h, s, i, c, nrow=4, legend="none")
+```
+
+
+
+### C) LVFF intensity
+
+```{r}
+ipADpep <- function(df, n, meta){
+  df <- df %>% filter(grepl(paste(ADpep, collapse="|"), peptide))
+  df <- df %>% filter(!grepl("KK|RK|KSG|RL", peptide))
+
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  tdf <- log2(tdf)
+
+  colnames(tdf) <- ADpep.df$ID
+  tdf <- cbind(tdf[,n], meta[,2:ncol(meta)])
+  
+  level_order <- Cond_order
+
+  ggplot(tdf, aes(x = factor(Condition, level=level_order), 
+                  y = tdf[,1], fill=Condition)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.07, alpha=0.5, size=3)+
+    labs(y = "log2(LVFFAEDVGSNK peptide)", x=NULL) +
+    scale_fill_manual(values=Cond_palette, name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+}
+
+hiA <- ipADpep(hpep.df, 8, hmeta.df) + labs(title="Abeta 17-29: Hipp") + scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+siA <- ipADpep(spep.df, 8, smeta.df) + labs(title="Abeta 17-29: SMTG") + scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+iiA <- ipADpep(ipep.df, 8, imeta.df) + labs(title="Abeta 17-29: IPL") + scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+ciA <- ipADpep(cpep.df, 8, cmeta.df) + labs(title="Abeta 17-29: Caud") + scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+F1c <- ggarrange(hiA, siA, iiA, ciA, nrow=4, legend="none")
+```
+
+
+
+### D) LVFF by CERAD
+
+```{r}
+ceradplot1 <- function(df, score){
+  level_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'Sporadic ADD', 'Autosomal Dominant ADD' )
+  df %>% filter(df$CERAD.Score==score) %>% 
+    ggplot(aes(x = factor(Condition, level=level_order), 
+               y = log2(V1), fill=Condition, color=Condition)) + 
+      stat_boxplot(geom = "errorbar", width = 0.2, color="black") +
+      geom_boxplot(color="black", fill="white", position="dodge", outlier.shape = NA) +
+      geom_boxplot(alpha = 0.7, color="black", position="dodge", outlier.shape = NA) +
+      geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.1, alpha=0.5, size=2)+
+      scale_fill_manual(values=Cond_palette, name = "Condition") +
+      scale_color_manual(values=Cond_palette,  name = "Condition") +
+      labs(y="log2(LVFFAEDVGSNK peptide)", x=NULL)+
+      ylim(18,32)+
+      theme_bw() +
+      theme(axis.text.x=element_blank(),axis.ticks.x=element_blank(), legend.position = "none")+
+      theme(legend.position = "none")
+}
+
+ceradV <- function(df, pep, meta){
+  df <- df%>% filter(grepl(pep, peptide))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  tdf <- cbind(tdf, meta[,2:ncol(meta)])
+
+  C0 <- ceradplot1(tdf, 0) + labs(title="C0")
+  C2 <- ceradplot1(tdf, 2) + labs(title="C2", y=NULL)
+  C3 <- ceradplot1(tdf, 3) + labs(title="C3", y=NULL)
+  
+  ggarrange(C0, C2, C3, ncol=3,align = "v", widths = c(0.55, 1, 1))
+}
+
+#ceradV(spep.df, 'LVFFAEDVGSNK', smeta.df)
+
+ch <- annotate_figure(ceradV(hpep.df, 'LVFFAEDVGSNK', hmeta.df))
+cs <- annotate_figure(ceradV(spep.df, 'LVFFAEDVGSNK', smeta.df))
+ci <- annotate_figure(ceradV(ipep.df, 'LVFFAEDVGSNK', imeta.df))
+cc <- annotate_figure(ceradV(cpep.df, 'LVFFAEDVGSNK', cmeta.df))
+
+F1d <- ggarrange(ch, cs, ci, cc, nrow=4, align = "v")
+
+```
+
+```{r}
+F1 <- ggarrange(F1b, F1c, F1d, ncol=3, align ="hv",common.legend = TRUE, legend="bottom", widths=c(0.5,0.5,1))
+F1
+```
+
+
+# Supplemental Figure 1.
+
+#### A) APP protein By AutoDom Gene
+
+```{r message=FALSE, warning=FALSE, fig.width=12}
+##Data formatting function that extracts and formats protein data but with variant/gene info
+ADpro <- function(df, prot, meta){
+  df <- df %>% filter(str_detect(protein, prot))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- tdf$protein
+  tdf[,1] <- scale(tdf[,1])
+  tdf <- as.data.frame(cbind(tdf, "sample" = meta[,2], "Condition" = meta[,3], 
+                             "age" = meta[,4], "Mutation.Gene" = meta[,6], "Variant"=meta[,7], 
+                             "T.ID"=meta[,23]))
+  
+  tdf <- tdf %>% filter(grepl("Autosomal Dominant ADD", Condition))
+  return(tdf)
+}
+
+hap <- ADpro(hpro.df, 'P05067', hmeta.df)
+sap <- ADpro(spro.df, 'P05067', smeta.df)
+iap <- ADpro(ipro.df, 'P05067', imeta.df)
+cap <- ADpro(cpro.df, 'P05067', cmeta.df)
+
+##Plotting function for plotting by gene for AutoDom
+plot_byGene <- function(tdf){
+  ggplot(tdf[!is.na(tdf$Mutation.Gene),], aes(x = factor(Mutation.Gene), 
+                  y = tdf[,1], fill=as.factor(Mutation.Gene))) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = as.factor(Mutation.Gene)), colour='black', shape = 21, width=0.07, alpha=0.5, size=2)+
+    labs(y = "z-score protein abundance", x=NULL) +
+    scale_fill_manual(values=c("APP"="maroon3", "PSEN1" = "slateblue3", "PSEN2" = "seagreen3"), 
+                      name = "Mutation.Gene") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(), axis.ticks.x=element_blank())
+}
+
+gh <- plot_byGene(hap) + scale_y_continuous(limits=c(-1.2, 4.2)) + labs(title="APP: Hippocampus")
+gs <- plot_byGene(sap) + scale_y_continuous(limits=c(-1.2, 4.2)) + labs(title="APP: SMTG")
+gi <- plot_byGene(iap) + scale_y_continuous(limits=c(-1.2, 4.2)) + labs(title="APP: IPL")
+gc <- plot_byGene(cap) + scale_y_continuous(limits=c(-1.2, 4.2)) + labs(title="APP: CN")
+
+SF1a <- ggarrange(gh, gs, gi, gc, nrow=4, common.legend = TRUE, legend="bottom")
+```
+
+```{r}
+head(ADpep.df)
+```
+
+
+
+#### B) VESL peptide by AutoDom Gene
+
+```{r}
+APPpepG <- function(df, n, meta){
+  df <- df %>% filter(grepl(paste(ADpep, collapse="|"), peptide))
+  df <- df %>% filter(!grepl("KK|RK|KSG|RL", peptide))
+
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  tdf <- scale(tdf)
+
+  colnames(tdf) <- ADpep.df$ID
+  tdf <- cbind(tdf[,n], meta[,2:ncol(meta)])
+  
+  level_order <- c('Autosomal Dominant ADD', 'Sporadic ADD', 'HCF/High ADNC', 'HCF/Low ADNC')
+  
+  tdf <- tdf %>% filter(grepl("Autosomal Dominant ADD", Condition))
+  
+  ggplot(tdf[!is.na(tdf$Mutation.Gene),], aes(x = factor(Mutation.Gene), 
+                  y = tdf[,1], fill=as.factor(Mutation.Gene))) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = as.factor(Mutation.Gene)), colour='black', shape = 21, width=0.07, alpha=0.5, size=2)+
+    labs(y = "z-score peptide abundance", x=NULL) +
+    scale_fill_manual(values=c("APP"="maroon3", "PSEN1" = "slateblue3", "PSEN2" = "seagreen3"), 
+                      name = "Mutation.Gene") +
+    #scale_y_continuous(limits=c(-2,5))+
+    theme_bw() +
+    theme(axis.text.x=element_blank(), axis.ticks.x=element_blank())
+}
+
+
+phA <- APPpepG(hpep.df, 5, hmeta.df)+ labs(title="APP 439-450: Hippocampus")
+
+psA <- APPpepG(spep.df, 5, smeta.df)+ labs(title="APP 439-450: SMTG")
+
+piA <- APPpepG(ipep.df, 5, imeta.df)+ labs(title="APP 439-450: IPL")
+
+pcA <- APPpepG(cpep.df, 5, cmeta.df)+ labs(title="APP 439-450: CN")
+
+SF1b <-ggarrange(phA, psA, piA, pcA, nrow = 4, common.legend = TRUE, 
+          legend="bottom")
+```
+
+```{r}
+SF1b
+```
+
+
+#### C) LVFF peptide by AutoDom Gene
+
+```{r}
+APPpepG <- function(df, n, meta){
+  df <- df %>% filter(grepl(paste(ADpep, collapse="|"), peptide))
+  df <- df %>% filter(!grepl("KK|RK|KSG|RL", peptide))
+
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  tdf <- scale(tdf)
+
+  colnames(tdf) <- ADpep.df$ID
+  tdf <- cbind(tdf[,n], meta[,2:ncol(meta)])
+  
+  level_order <- c('Autosomal Dominant ADD', 'Sporadic ADD', 'HCF/High ADNC', 'HCF/Low ADNC')
+  
+  tdf <- tdf %>% filter(grepl("Autosomal Dominant ADD", Condition))
+  
+  ggplot(tdf[!is.na(tdf$Mutation.Gene),], aes(x = factor(Mutation.Gene), 
+                  y = tdf[,1], fill=as.factor(Mutation.Gene))) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = as.factor(Mutation.Gene)), colour='black', shape = 21, width=0.07, alpha=0.5, size=2)+
+    labs(y = "z-score peptide abundance", x=NULL) +
+    scale_fill_manual(values=c("APP"="maroon3", "PSEN1" = "slateblue3", "PSEN2" = "seagreen3"), 
+                      name = "Mutation.Gene") +
+    scale_y_continuous(limits=c(-2,5))+
+    theme_bw() +
+    theme(axis.text.x=element_blank(), axis.ticks.x=element_blank())
+}
+
+
+hA <- APPpepG(hpep.df, 8, hmeta.df)+ labs(title="Abeta 17-28: Hippocampus")
+
+sA <- APPpepG(spep.df, 8, smeta.df)+ labs(title="Abeta 17-28: SMTG")
+
+iA <- APPpepG(ipep.df, 8, imeta.df)+ labs(title="Abeta 17-28: IPL")
+
+cA <- APPpepG(cpep.df, 8, cmeta.df)+ labs(title="Abeta 17-28: CN")
+
+SF1c <-ggarrange(hA, sA, iA, cA, nrow = 4, common.legend = TRUE, 
+          legend="bottom")
+```
+
+
+### D) APOE protein by Autodom
+
+```{r}
+haE <- ADpro(hpro.df, 'P02649', hmeta.df)
+saE <- ADpro(spro.df, 'P02649', smeta.df)
+iaE <- ADpro(ipro.df, 'P02649', imeta.df)
+caE <- ADpro(cpro.df, 'P02649', cmeta.df)
+
+ghE <- plot_byGene(haE) + scale_y_continuous(limits=c(-1.7, 4.7)) + labs(title="APOE: Hippocampus")
+gsE <- plot_byGene(saE) + scale_y_continuous(limits=c(-1.7, 4.7)) + labs(title="APOE: SMTG")
+giE <- plot_byGene(iaE) + scale_y_continuous(limits=c(-1.7, 4.7)) + labs(title="APOE: IPL")
+gcE <- plot_byGene(caE) + scale_y_continuous(limits=c(-1.7, 4.7)) + labs(title="APOE: CN")
+
+SF1d <- ggarrange(ghE, gsE, giE, gcE, nrow=4, common.legend = TRUE, legend="bottom")
+```
+
+```{r}
+SF1 <- ggarrange(SF1a, SF1b, SF1c, SF1d, ncol=4, common.legend = TRUE, legend="bottom")
+SF1
+```
+
+
+#### Sig testing
+
+```{r}
+smeta.adad <- smeta.df %>% filter(grepl("Autosomal Dominant ADD", Condition))
+smeta.adad <- smeta.adad %>% filter(!grepl("APP", Mutation.Gene))
+```
+
+
+```{r}
+adad.list <- smeta.adad$Sample.Label
+
+spro.adad <- spro.df[, adad.list]
+
+spro.adad <- cbind(spro.df[,1:3], spro.adad)
+
+design <- model.matrix(~0+smeta.adad$Mutation.Gene)
+
+f <- factor(smeta.adad$Mutation.Gene, level=c('PSEN1', 'PSEN2'))
+
+design <- model.matrix(~0+f)
+
+colnames(design) <- c('PSEN1', 'PSEN2')
+
+df <- spro.adad
+meta <- smeta.adad
+
+cnames <- df$protein
+smdf <- as.data.frame(df[,4:ncol(df)])
+rownames(smdf) <- cnames
+smdf <- data.matrix(smdf)
+
+l2smdf <- log2(smdf)
+
+fit <- lmFit(l2smdf, design)
+contrast.matrix <- makeContrasts(PSEN1-PSEN2, levels=design)
+fits <- contrasts.fit(fit, contrast.matrix)
+fits <- eBayes(fits)
+
+testfit <- as.data.frame(fits$coefficients)
+
+results <- decideTests(fits)
+
+#write.csv(topTable(fits, adjust="BH", n=Inf), "spro_adadlimma.csv")
+```
+
+
+```{r}
+head(topTable(fits, adjust="BH", n=Inf))
+```
+
+```{r}
+#hap <- ADpro(hpro.df, 'Q92542', hmeta.df)
+test <- ADpro(spro.df, 'Q92542', smeta.df)
+#iap <- ADpro(ipro.df, 'Q92542', imeta.df)
+#cap <- ADpro(cpro.df, 'Q92542', cmeta.df)
+
+plot_byGene(test) #+ scale_y_continuous(limits=c(-1.2, 4.2)) + labs(title="APP: Hippocampus")
+```
+
+
+
+Q92542
+
+```{r}
+spep.adad <- spep.df[, adad.list]
+
+spep.adad <- cbind(spep.df[,1:3], spep.adad)
+
+design <- model.matrix(~0+smeta.adad$Mutation.Gene)
+
+f <- factor(smeta.adad$Mutation.Gene, level=c('PSEN1', 'PSEN2'))
+
+design <- model.matrix(~0+f)
+
+colnames(design) <- c('PSEN1', 'PSEN2')
+
+df <- spep.adad
+meta <- smeta.adad
+
+cnames <- df$peptide_id
+smdf <- as.data.frame(df[,4:ncol(df)])
+rownames(smdf) <- cnames
+smdf <- data.matrix(smdf)
+
+l2smdf <- log2(smdf)
+
+fit <- lmFit(l2smdf, design)
+contrast.matrix <- makeContrasts(PSEN1-PSEN2, levels=design)
+fits <- contrasts.fit(fit, contrast.matrix)
+fits <- eBayes(fits)
+
+testfit <- as.data.frame(fits$coefficients)
+
+results <- decideTests(fits)
+
+#write.csv(topTable(fits, adjust="BH", n=Inf), "spep_adadlimma.csv")
+```
+```{r}
+head(topTable(fits, adjust="BH", n=Inf))
+```
+
+```{r}
+#hap <- ADpro(hpro.df, 'Q92542', hmeta.df)
+test <- ADpro(spro.df, 'Q9NUM4', smeta.df)
+#iap <- ADpro(ipro.df, 'Q92542', imeta.df)
+#cap <- ADpro(cpro.df, 'Q92542', cmeta.df)
+
+plot_byGene(test) #+ scale_y_continuous(limits=c(-1.2, 4.2)) + labs(title="APP: Hippocampus")
+```
+
+# Supplemental Figure .
+
+### A) APOE protein by condition
+
+```{r message=FALSE, warning=FALSE, fig.width=6}
+hE <- plot_sum(hpro.df, 'P02649', hmeta.df) + scale_y_continuous(limits=c(-2,4.5)) + 
+  labs(title="APOE: Hippocampus") + theme(axis.text.x=element_text(),axis.ticks.x=element_blank())
+sE <- plot_sum(spro.df, 'P02649', smeta.df) + scale_y_continuous(limits=c(-2,4.5)) + 
+  labs(title="APOE: SMTG") + theme(axis.text.x=element_text(),axis.ticks.x=element_blank())
+iE <- plot_sum(ipro.df, 'P02649', imeta.df) + scale_y_continuous(limits=c(-2,4.5)) + 
+  labs(title="APOE: IPL") + theme(axis.text.x=element_text(),axis.ticks.x=element_blank())
+cE <- plot_sum(cpro.df, 'P02649', cmeta.df) + scale_y_continuous(limits=c(-2,4.5)) + 
+  labs(title="APOE: CN") + theme(axis.text.x=element_text(), axis.ticks.x=element_blank())
+
+SF2a <- ggarrange(hE, sE, iE, cE, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+```
+
+### B) APOE protein by APOE genotype
+
+```{r  message=FALSE, warning=FALSE, fig.width=12, fig.height=12}
+plot_APOEsum <- function(df, prot, meta){
+  df <- df %>% filter(str_detect(protein, prot))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- tdf$protein
+  tdf[,1] <- scale(tdf[,1])
+  tdf <- as.data.frame(cbind(tdf, "Condition" = meta[,3], "APOE_allele" = meta[,9]))
+  
+  tdf <- tdf[!(is.na(tdf$APOE_allele)),]
+  
+  ggplot(tdf, aes(x = factor(APOE_allele), 
+                  y = tdf[,1], fill=Condition)) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape=NA) +
+    geom_jitter(colour='black', shape = 21, width=0.07, alpha=0.5, size=2)+
+    labs(y = "z-score peptide abundance", x=NULL) +
+    scale_fill_manual(values=Cond_palette, 
+                              name = "Condition") +
+    theme_bw() +
+    facet_wrap(~ factor(Condition, level=Cond_order), nrow=1) +
+    theme(strip.background = element_blank(), strip.text.x=element_blank())
+}
+
+hEE <- plot_APOEsum(hpro.df, 'P02649', hmeta.df) + labs(title="APOE: Hippocampus")
+sEE <- plot_APOEsum(spro.df, 'P02649', smeta.df) + labs(title="APOE: SMTG")
+iEE <- plot_APOEsum(ipro.df, 'P02649', imeta.df) + labs(title="APOE: IPL")
+cEE <- plot_APOEsum(cpro.df, 'P02649', cmeta.df) + labs(title="APOE: CN")
+
+SF2b <- ggarrange(hEE, sEE, iEE, cEE, nrow=4, common.legend = TRUE, 
+                  legend="bottom",align="hv")
+
+```
+
+### C) APP protein by APOE genotype
+
+```{r fig.width=12, fig.height=12}
+hEA <- plot_APOEsum(hpro.df, 'P05067', hmeta.df) + labs(title="APP: Hippocampus")
+sEA <- plot_APOEsum(spro.df, 'P05067', smeta.df) + labs(title="APP: SMTG")
+iEA <- plot_APOEsum(ipro.df, 'P05067', imeta.df) + labs(title="APP: IPL")
+cEA <- plot_APOEsum(cpro.df, 'P05067', cmeta.df) + labs(title="APP: CN")
+
+SF2c <- ggarrange(hEA, sEA, iEA, cEA, nrow=4, common.legend = TRUE, 
+                  legend="bottom",align="hv")
+
+```
+
+
+### D) APP peptide by APOE genotype
+
+```{r fig.width=12, fig.height=12}
+APPpepE <- function(df, n, meta){
+  df <- df %>% filter(grepl(paste(ADpep, collapse="|"), peptide))
+  df <- df %>% filter(!grepl("KK|RK|KSG|RL", peptide))
+
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  tdf <- scale(tdf)
+
+  colnames(tdf) <- ADpep.df$ID
+  tdf <- cbind(tdf[,n], meta[,2:ncol(meta)])
+  
+  tdf <- tdf[!(is.na(tdf$APOE.Alleles)),]
+  
+  ggplot(tdf, aes(x = factor(APOE.Alleles), 
+                  y = tdf[,1], fill=Condition)) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Condition), colour='black', 
+                shape = 21, width=0.07, alpha=0.5, size=2)+
+    labs(y = "z-score peptide abundance", x=NULL) +
+    scale_fill_manual(values=Cond_palette, 
+                      name = "Condition") +
+    theme_bw() +
+    facet_wrap(~ factor(Condition, level=Cond_order), nrow=1) +
+    theme(strip.background = element_blank(), strip.text.x=element_blank())
+}
+```
+
+
+```{r fig.width=12, fig.height=12}
+hAE <- APPpepE(hpep.df, 8, hmeta.df)+ labs(title="Abeta 17-28: Hippocampus")
+sAE <- APPpepE(spep.df, 8, smeta.df)+ labs(title="Abeta 17-28: SMTG")
+iAE <- APPpepE(ipep.df, 8, imeta.df)+ labs(title="Abeta 17-28: IPL")
+cAE <- APPpepE(cpep.df, 8, cmeta.df)+ labs(title="Abeta 17-28: CN")
+
+SF2d <- ggarrange(hAE, sAE, iAE,  cAE, nrow=4, common.legend = TRUE, 
+                  legend="bottom",align="hv")
+```
+
+
+```{r fig.width=12, fig.height=10}
+SF2 <- ggarrange(SF2a, SF2b, SF2c, SF2d, ncol=4, common.legend = TRUE, 
+                 legend="bottom", widths=c(0.6,1,1,1), align="hv")
+SF2
+```
+
+
+
+
+
+
+
+# Figure 2. Tau abundance
+
+
+### A) Tau all peptide abundance
+
+```{r}
+TAUman <- read.csv("TAUregions.csv", header=TRUE, stringsAsFactors = FALSE)
+head(TAUman)
+
+sTAU <- cbind(TAUman[,1:5], TAUman[,grep("TZR", colnames(TAUman))])
+
+hTAU <- cbind(TAUman[,1:5], TAUman[,grep("HZR", colnames(TAUman))])
+
+iTAU <- cbind(TAUman[,1:5], TAUman[,grep("PZR", colnames(TAUman))])
+
+cTAU <- cbind(TAUman[,1:5], TAUman[,grep("CZR", colnames(TAUman))])
+
+```
+
+
+```{r fig.height=10, fig.width=5}
+#Includes just unique, fully tryptic peptides in the canonical 441 sequence.
+manualTAU_s <- function(df, meta){
+  rownames(df) <- df$position
+  df <- subset(df, subset=(include =='T'))
+  df <- data.frame(t(df[,6:ncol(df)]))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Condition, sdf))
+  
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  
+  ggplot(sum.df, aes(x = position, y = mean, g=factor(Condition, levels=Cond_order), fill=factor(Condition, levels=Cond_order))) +
+    geom_bar(size=0.7, alpha=0.8, color="black", stat="identity", 
+             position = position_dodge(), show.legend = FALSE) +
+    geom_errorbar(aes(ymin=mean-se, ymax=mean+se), color='black', width=.2,
+                  position=position_dodge(.9)) +
+    scale_fill_manual(name="Condition", values=Cond_palette) +
+    labs(x="Peptide", y="z-score") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+hmt <- manualTAU_s(hTAU, hmeta.df)
+smt <- manualTAU_s(sTAU, smeta.df)
+imt<- manualTAU_s(iTAU, imeta.df)
+cmt <- manualTAU_s(cTAU, cmeta.df)
+
+F2a <- ggarrange(hmt, smt, imt, cmt, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+F2a
+```
+
+
+
+```{r fig.height=10, fig.width=5, eval=FALSE}
+#Includes all peptides found in each region - including missed cleavage
+#Not included in main text because not unique sequences...
+manualTAU_sn <- function(df, meta){
+  rownames(df) <- df$position
+  df <- subset(df, subset=(include !='N'))
+  df <- data.frame(t(df[,6:ncol(df)]))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Condition, sdf))
+  
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  
+  ggplot(sum.df, aes(x = position, y = mean, g=factor(Condition, levels=Cond_order), fill=factor(Condition, levels=Cond_order))) +
+    geom_bar(size=0.7, alpha=0.8, color="black", stat="identity", 
+             position = position_dodge(), show.legend = FALSE) +
+    geom_errorbar(aes(ymin=mean-se, ymax=mean+se), color='black', width=.2,
+                  position=position_dodge(.9)) +
+    scale_fill_manual(name="Condition", values=Cond_palette) +
+    labs(x="Peptide", y="z-score") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+hmt <- manualTAU_sn(hTAU, hmeta.df)
+smt <- manualTAU_sn(sTAU, smeta.df)
+imt<- manualTAU_sn(iTAU, imeta.df)
+cmt <- manualTAU_sn(cTAU, cmeta.df)
+
+ggarrange(hmt, smt, imt, cmt, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+
+```
+
+### B) Tau protein
+
+```{r message=FALSE, warning=FALSE, fig.height=12, fig.width=3}
+h <- plot_sum(hpro.df, 'P10636', hmeta.df) + scale_y_continuous(limits=c(-2,5)) + 
+  labs(title="TAU: Hippocampus")
+s <- plot_sum(spro.df, 'P10636', smeta.df) + scale_y_continuous(limits=c(-2,5)) + 
+  labs(title="TAU: SMTG")
+i <- plot_sum(ipro.df, 'P10636', imeta.df) + scale_y_continuous(limits=c(-2,5)) + 
+  labs(title="TAU: IPL")
+c <- plot_sum(cpro.df, 'P10636', cmeta.df) + scale_y_continuous(limits=c(-2,5)) + 
+  labs(title="TAU: CN")
+
+F2b <- ggarrange(h, s, i, c, nrow=4, common.legend = TRUE, legend="bottom")
+```
+
+### C) 195-209 intensity
+
+```{r}
+taupep <- function(df, res, meta){
+  tdf <- as.data.frame(t(df[,6:ncol(df)]))
+  tdf <- log2(tdf)
+
+  colnames(tdf) <- df$position
+  tdf <- cbind(tdf[,grep(res, colnames(tdf))], meta[,2:ncol(meta)])
+  
+  level_order <- Cond_order
+
+  ggplot(tdf, aes(x = factor(Condition, level=level_order), 
+                  y = tdf[,1], fill=Condition)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.07, alpha=0.5, size=2)+
+    labs(y = "log2(peptide)", x=NULL) +
+    scale_fill_manual(values=Cond_palette, name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(), axis.ticks.x=element_blank())
+}
+```
+
+
+```{r fig.height=10, fig.width=4}
+hiT <- taupep(hTAU, 195, hmeta.df) + labs(title="TAU 195-209: Hipp") + scale_y_continuous(limits=c(26, 29), breaks = scales::pretty_breaks(n = 5))
+
+siT <- taupep(sTAU, 195, smeta.df) + labs(title="TAU 195-209: SMTG") + scale_y_continuous(limits=c(26, 29), breaks = scales::pretty_breaks(n = 5))
+
+iiT <- taupep(iTAU, 195, imeta.df) + labs(title="TAU 195-209: IPL") + scale_y_continuous(limits=c(26, 29), breaks = scales::pretty_breaks(n = 5))
+
+ciT <- taupep(cTAU, 195, cmeta.df) + labs(title="TAU 195-209: Caud") + scale_y_continuous(limits=c(26, 29), breaks = scales::pretty_breaks(n = 5))
+
+F2c <- ggarrange(hiT, siT, iiT, ciT, nrow=4, common.legend = TRUE, legend="bottom")
+
+```
+
+
+### D) 354-369 intensity
+
+
+```{r fig.height=10, fig.width=4}
+hiT2 <- taupep(hTAU, 369, hmeta.df) + labs(title="TAU 354-369: Hipp")# + scale_y_continuous(limits=c(22, 31), breaks = scales::pretty_breaks(n = 5))
+
+siT2 <- taupep(sTAU, 369, smeta.df) + labs(title="TAU 354-369: SMTG") #+ scale_y_continuous(limits=c(22, 31), breaks = scales::pretty_breaks(n = 5))
+
+iiT2 <- taupep(iTAU, 369, imeta.df) + labs(title="TAU 354-369: IPL") #+ scale_y_continuous(limits=c(22, 31), breaks = scales::pretty_breaks(n = 5))
+
+ciT2 <- taupep(cTAU, 369, cmeta.df) + labs(title="TAU 354-369: Caud") #+ scale_y_continuous(limits=c(22, 31), breaks = scales::pretty_breaks(n = 5))
+
+F2d <- ggarrange(hiT2, siT2, iiT2, ciT2, nrow=4, common.legend = TRUE, legend="bottom")
+```
+
+```{r eval=FALSE}
+ggarrange(F2b,F2c,F2d, ncol=3, align="hv", common.legend = TRUE, legend="bottom")
+```
+
+
+
+### E) 354-369 by Braak
+
+```{r fig.height=12, fig.width=15}
+braakplot1 <- function(df, score){
+  level_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'Sporadic ADD', 'Autosomal Dominant ADD' )
+  df %>% filter(df$Braak.num==score) %>% 
+    ggplot(aes(x = factor(Condition, level=level_order), 
+               y = V1, fill=Condition, color=Condition)) + 
+      stat_boxplot(geom = "errorbar", width = 0.2, color="black") +
+      geom_boxplot(color="black", fill="white", position="dodge", outlier.shape = NA) +
+      geom_boxplot(alpha = 0.7, color="black", position="dodge", outlier.shape = NA) +
+      geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.1, alpha=0.5, size=2)+
+      scale_fill_manual(values=Cond_palette, name = "Condition") +
+      scale_color_manual(values=Cond_palette,  name = "Condition") +
+      labs(y="log2(peptide)", x=NULL)+
+      ylim(21,32)+
+      theme_bw() +
+      theme(axis.text.x=element_blank(), legend.position = "none")+
+      theme(legend.position = "none")
+}
+
+braakV <- function(df, res, meta){
+  tdf <- as.data.frame(t(df[,6:ncol(df)]))
+  tdf <- log2(tdf)
+  colnames(tdf) <- df$position
+  tdf <- data.frame(cbind("V1"=tdf[,grep(res, colnames(tdf))], meta[,2:ncol(meta)]))
+
+  b1 <- braakplot1(tdf, 1) + labs(title="B1")
+  b2 <- braakplot1(tdf, 2) + labs(title="B2")
+  b3 <- braakplot1(tdf, 3) + labs(title="B3")
+  b4 <- braakplot1(tdf, 4) + labs(title="B4")
+  b5 <- braakplot1(tdf, 5) + labs(title="B5")
+  b6 <- braakplot1(tdf, 6) + labs(title="B6")
+
+  return(ggarrange(b1, b2, b3, b4, b5, b6, ncol=6,align = "v", widths = c(0.95, 0.95, 1.2, 1.2, 1.5, 1.5)))
+}
+
+#24,30
+bh <- braakV(hTAU, 369, hmeta.df)
+
+bs <- braakV(sTAU, 369, smeta.df)
+
+bi <- braakV(iTAU, 369, imeta.df)
+
+#(22,27.5)
+bc <- braakV(cTAU, 369, cmeta.df)
+```
+
+
+```{r fig.height=12, fig.width=15}
+F2e <- ggarrange(bh, bs, bi, bc, nrow=4, align = "v")
+F2e
+```
+
+
+
+
+```{r fig.height=10, fig.width=16}
+F2 <- ggarrange(F2a, F2b, F2c, F2d, F2e, ncol=5, legend="left", align = "hv", widths=c(3,0.5,0.5,0.5,2))
+F2
+```
+
+
+
+
+
+
+# Supplemental Figure - tau
+
+### A) All tau peptides - including non-canonical
+
+
+
+```{r}
+manualTAU <- function(df, meta){
+  rownames(df) <- df$position
+  df <- data.frame(t(df[,6:ncol(df)]))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Condition, sdf))
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  
+  ggplot(sum.df, aes(x = position, y = mean, g=factor(Condition, levels=Cond_order), fill=factor(Condition, levels=Cond_order))) +
+    geom_bar(size=0.7, alpha=0.8, color="black", stat="identity", 
+             position = position_dodge(), show.legend = FALSE) +
+    geom_errorbar(aes(ymin=mean-se, ymax=mean+se), color='black', width=.2,
+                  position=position_dodge(.9)) +
+    scale_fill_manual(name="Condition", values=Cond_palette) +
+    labs(x="Peptide", y="z-score") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+hmt <- manualTAU(hTAU, hmeta.df)
+smt <- manualTAU(sTAU, smeta.df)
+imt <- manualTAU(iTAU, imeta.df)
+cmt <- manualTAU(cTAU, cmeta.df)
+
+SFtaua <- ggarrange(hmt, smt, imt, cmt, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+
+```
+
+
+### B) Tau 195-206 peptide by Braak
+
+```{r fig.height=12, fig.width=15}
+braakplot1 <- function(df, score){
+  level_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'Sporadic ADD', 'Autosomal Dominant ADD' )
+  df %>% filter(df$Braak.num==score) %>% 
+    ggplot(aes(x = factor(Condition, level=level_order), 
+               y = V1, fill=Condition, color=Condition)) + 
+      stat_boxplot(geom = "errorbar", width = 0.2, color="black") +
+      geom_boxplot(color="black", fill="white", position="dodge", outlier.shape = NA) +
+      geom_boxplot(alpha = 0.7, color="black", position="dodge", outlier.shape = NA) +
+      geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.1, alpha=0.5, size=2)+
+      scale_fill_manual(values=Cond_palette, name = "Condition") +
+      scale_color_manual(values=Cond_palette,  name = "Condition") +
+      labs(y="log2(peptide)", x=NULL)+
+      ylim(26.2,29.5)+
+      theme_bw() +
+      theme(axis.text.x=element_blank(), legend.position = "none")+
+      theme(legend.position = "none")
+}
+
+braakV <- function(df, res, meta){
+  tdf <- as.data.frame(t(df[,6:ncol(df)]))
+  tdf <- log2(tdf)
+  colnames(tdf) <- df$position
+  tdf <- data.frame(cbind("V1"=tdf[,grep(res, colnames(tdf))], meta[,2:ncol(meta)]))
+
+  b1 <- braakplot1(tdf, 1) + labs(title="B1")
+  b2 <- braakplot1(tdf, 2) + labs(title="B2")
+  b3 <- braakplot1(tdf, 3) + labs(title="B3")
+  b4 <- braakplot1(tdf, 4) + labs(title="B4")
+  b5 <- braakplot1(tdf, 5) + labs(title="B5")
+  b6 <- braakplot1(tdf, 6) + labs(title="B6")
+
+  return(ggarrange(b1, b2, b3, b4, b5, b6, ncol=6,align = "v", widths = c(0.95, 0.95, 1.2, 1.2, 1.5, 1.5)))
+}
+
+#(26,28.5)
+bh <- braakV(hTAU, 195, hmeta.df)
+
+#(26,29)
+bs <- braakV(sTAU, 195, smeta.df)
+
+#(26,29)
+bi <- braakV(iTAU, 195, imeta.df)
+
+#(26.2,29.5)
+bc <- braakV(cTAU, 195, cmeta.df)
+
+SFtau <- ggarrange(bh, bs, bi, bc, nrow=4, align = "v")
+SFtau
+```
+
+
+```{r fig.width=18}
+SF_tau <- ggarrange(SFtaua, SFtau, ncol=2, align="hv")
+SF_tau
+```
+
+
+# Figure 3. SMTG correlations
+
+```{r}
+setwd("G:/Shared drives/Deanna Plubell/AD_brain/Subtype_manuscript")
+c.pep.corr <- read.csv("G:/Shared drives/Deanna Plubell/AD_brain/Subtype_manuscript/caud.ADpep.corr.csv", stringsAsFactors = FALSE)
+h.pep.corr <- read.csv("G:/Shared drives/Deanna Plubell/AD_brain/Subtype_manuscript/hipp.ADpep.corr.csv", stringsAsFactors = FALSE)
+s.pep.corr <- read.csv("G:/Shared drives/Deanna Plubell/AD_brain/Subtype_manuscript/smtg.ADpep.corr.csv", stringsAsFactors = FALSE)
+i.pep.corr <- read.csv("G:/Shared drives/Deanna Plubell/AD_brain/Subtype_manuscript/ipl.ADpep.corr.csv", stringsAsFactors = FALSE)
+```
+
+
+### A) Heatmap
+
+```{r}
+corr_htmp <- function(cor, df, meta, clus_meth){
+  sig <- cor$peptide
+  df <- df[df$peptide %in% sig, ]
+  cnames <- df$peptide
+  mdf <- as.data.frame(df[,4:ncol(df)])
+  rownames(mdf) <- cnames
+  mdf <- data.matrix(mdf)
+
+  annotation <- meta %>% select(Condition, Cognitive.Status, Age, Sex, Mutation.Gene, 
+                                    APOE.Alleles)
+  
+  rownames(annotation) <- meta[,2]
+  
+  pheatmap(mdf, border_color=NA, scale="row", annotation_col=annotation, 
+           clustering_method=clus_meth,
+           show_rownames = F, show_colnames = F, 
+           color=colorRampPalette(c("blue3", "white", "red2"))(35) )
+}
+
+```
+
+
+
+```{r fig.height=12, fig.width=9}
+s.corr <- s.pep.corr
+pepID <- s.corr$peptide
+s.corr <- s.corr %>% tidyr::separate(peptide, sep =" @ ", 
+                                     into=c("peptide", "protein"), remove = TRUE)
+s.corr <- cbind("peptide_id" = pepID, s.corr)
+
+sLVF <- s.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+```
+
+```{r}
+write.csv(s.corr, "sLVF.csv")
+```
+
+```{r fig.height=12, fig.width=9}
+F3a <- corr_htmp(sLVF, spep.df, smeta.df, 'ward.D2')
+```
+
+### B) GO
+
+```{r}
+#POsitively correlated gene ontology enrichment
+
+#Negatively correlated gene ontology enrichment
+```
+
+
+
+
+clustering with AutoDom samples: TZR04, TZR30, TZR09, TZR17, TZR44, TZR03, TZR49
+
+Now adding a label calling these 7 "early Sporadic ADD"
+The rest are being labeled "late Sporadic ADD"
+(other 3 groups stay the same.)
+
+
+
+```{r}
+early_sAD <- c("TZR04", "TZR30", "TZR09", "TZR17", "TZR44", "TZR03", "TZR49")
+early_sAD
+```
+
+```{r}
+new_groups <- function(meta, new){
+  es <- meta[meta$S_pID %in% new, ]
+  es$Corr_group <- "early Sporadic ADD"
+  
+  df <- meta[!meta$S_pID %in% early_sAD, ]
+  
+  ls <- df %>% filter(Condition =="Sporadic ADD")
+  ls$Corr_group <- "late Sporadic ADD"
+  
+  adad <- df %>% filter(Condition =="Autosomal Dominant ADD")
+  adad$Corr_group <- "Autosomal Dominant ADD"
+
+  hadnc <- df %>% filter(Condition =="HCF/High ADNC")
+  hadnc$Corr_group <- "HCF/High ADNC"
+
+  ladnc <- df %>% filter(Condition =="HCF/Low ADNC")
+  ladnc$Corr_group <- "HCF/Low ADNC"
+  
+  new.meta <- rbind(es, ls, adad, hadnc, ladnc)
+  
+  new.meta <- new.meta[with(new.meta, order(Sample.Label)),]
+  return(new.meta)
+}
+```
+
+```{r}
+smeta.new <- new_groups(smeta.df, early_sAD)
+
+hmeta.new <- new_groups(hmeta.df, early_sAD)
+
+imeta.new <- new_groups(imeta.df, early_sAD)
+
+cmeta.new <- new_groups(cmeta.df, early_sAD)
+```
+
+
+
+
+### D) metadata 
+
+```{r}
+sAD_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'late Sporadic ADD', 
+               'early Sporadic ADD', 'Autosomal Dominant ADD')
+
+sAD_palette <- c("early Sporadic ADD"="darkorange", "late Sporadic ADD"="gold", 
+                 "HCF/Low ADNC" = "dodgerblue3", "HCF/High ADNC" = "navyblue", 
+                 "Autosomal Dominant ADD"="orangered1")
+```
+
+
+```{r}
+
+F3c1 <- ggplot(smeta.new, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = Age, fill=Corr_group)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+                width=0.07, alpha=0.5, size=3)+
+    labs(y = "Age (yrs)", x=NULL, title="Age at death") +
+    scale_fill_manual(values= sAD_palette,
+                              name = "Condition") +
+    scale_y_continuous(limits=c(30, 105))+
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+F3c1
+```
+
+
+
+
+```{r}
+F3c2 <- ggplot(smeta.new, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = last.Mmse, fill=Corr_group)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+                width=0.07, alpha=0.5, size=3)+
+    labs(y = "score", x=NULL, title="Last MMSE") +
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+F3c2
+```
+
+
+
+
+
+
+```{r}
+E_geno <- smeta.new
+Sep_col <- c("A1", "A2")
+Egeno_df <- E_geno %>% separate(APOE.Alleles, sep ="_", into=Sep_col,  remove = FALSE)
+
+A1 <- cbind("allele"=Egeno_df$A1, "Corr_group"=Egeno_df$Corr_group)
+A2 <- cbind("allele"=Egeno_df$A2, "Corr_group"=Egeno_df$Corr_group)
+Egeno <- data.frame(rbind(A1, A2))
+Egeno <- na.omit(Egeno)
+
+F3c3 <- ggplot(Egeno, aes(x = factor(Corr_group, level=sAD_order)), fill=allele) +
+  geom_bar(aes(fill=allele, color=Corr_group), position="fill") +
+  scale_fill_manual(values=c("2"="grey80", "3"="grey60", "4"="grey40"), 
+                    name="Allele")+
+  scale_color_manual(values=sAD_palette, 
+                              name = "Condition", labels=NULL) +
+  labs(y="allele percentage", x=NULL, title="APOE allele frequency")+
+  theme(axis.text.x=element_blank())+
+  theme_bw()
+```
+
+
+
+```{r}
+Cshort <- substr(Egeno$Corr_group, 1,5)
+EG <- Egeno
+EG$Cshort <- Cshort
+EG$AC <- paste(EG$allele, EG$Cshort, sep="_")
+
+#ffa98f, #ff7348, #ff4500
+#ffae55, #ff8c00
+#ffe36e, #f7c800
+#46469e, #000080
+#81bdea, #5098d3, #1874cd
+```
+
+
+```{r}
+F3c3a <- ggplot(EG, aes(x = factor(Corr_group, level=sAD_order)), fill=AC) +
+  geom_bar(aes(fill=AC), position="fill",show.legend = FALSE) +
+  scale_fill_manual(values=c("2_Autos"="#ffa98f", "3_Autos"="#ff7348", "4_Autos"="#ff4500",
+                             "3_early"="#ffae55", "4_early"="#ff8c00",
+                             "3_late "="#ffe36e", "4_late "="#f7c800", 
+                             "3_HCF/H"="#46469e", "4_HCF/H"="#000080",
+                             "2_HCF/L"="#81bdea", "3_HCF/L"="#5098d3", "4_HCF/L"="#1874cd"),
+                    name="Allele")+
+  labs(y="allele percentage", x=NULL, title="APOE allele frequency")+
+  theme(axis.text.x=element_blank(), axis.ticks.x=element_blank())+
+  theme_bw()
+F3c3a
+```
+
+```{r}
+Ecounts <- count(EG, AC)
+Ecounts
+```
+
+al  |2    |3    |4    |T    |E4%
+L   |2    |14   |2    |18   |2/18
+H   |0    |16   |6    |22   |6/22
+La  |0    |19   |3    |22   |3/22
+E   |0    |10   |4    |14   |4/14
+AD  |3    |25   |6    |34   |6/34
+
+
+```{r}
+
+ggplot(smeta.new, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = PMI.hrs, fill=Corr_group)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+                width=0.07, alpha=0.5, size=3)+
+    labs(y = "Post-mortem interval (hrs)", x=NULL) +
+    scale_fill_manual(values= sAD_palette,
+                              name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+
+```
+
+
+```{r}
+elS <- smeta.new %>% filter(grepl("Sporadic", Corr_group))
+
+t.test(Age ~ as.factor(Corr_group), data=elS)
+
+t.test(last.Mmse ~ as.factor(Corr_group), data=elS)
+
+t.test(PMI.hrs ~ as.factor(Corr_group), data=elS)
+```
+
+```{r eval = FALSE}
+
+ggplot(smeta.new, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = micro_AmyloidAngiopathyOccipitalLobe_ID, fill=Corr_group)) +
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, alpha=0.5, size=3)+
+    labs(y = "Post-mortem interval (hrs)", x=NULL) +
+    scale_fill_manual(values= sAD_palette,
+                              name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+
+
+ggplot(smeta.new, aes(x = micro_AmyloidAngiopathyOccipitalLobe_ID, fill=factor(Corr_group, level=sAD_order), group=factor(Corr_group, level=sAD_order))) +
+    geom_bar(position=position_dodge(), alpha=0.7)+
+    #stat_boxplot(geom = "errorbar", width = 0.2) +
+    #geom_boxplot(fill="white", outlier.shape=NA) +
+    #geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    #geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+    #            width=0.07, alpha=0.5, size=3)+
+    #labs(y = "Post-mortem interval (hrs)", x=NULL) +
+    scale_fill_manual(values= sAD_palette,
+                              name = "Condition") +
+    theme_bw()
+
+
+ggplot(smeta.new, aes(x = GE_atherosclerosis_ID, fill=factor(Corr_group, level=sAD_order), group=factor(Corr_group, level=sAD_order))) +
+    geom_bar(position=position_dodge(), alpha=0.7)+
+    #stat_boxplot(geom = "errorbar", width = 0.2) +
+    #geom_boxplot(fill="white", outlier.shape=NA) +
+    #geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    #geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+    #            width=0.07, alpha=0.5, size=3)+
+    #labs(y = "Post-mortem interval (hrs)", x=NULL) +
+    scale_fill_manual(values= sAD_palette,
+                              name = "Condition") +
+    theme_bw()
+
+```
+
+
+
+### E) peptide data
+
+```{r}
+cgADpep <- function(df, n, meta){
+  df <- df %>% filter(grepl(paste(ADpep, collapse="|"), peptide))
+  df <- df %>% filter(!grepl("KK|RK|KSG|RL", peptide))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  
+  tdf <- log2(tdf)
+  #tdf <- scale(tdf)
+
+  colnames(tdf) <- ADpep.df$ID
+  tdf <- cbind(tdf[,n], meta[,2:ncol(meta)])
+
+  ggplot(tdf, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = tdf[,1], fill=Corr_group)) +
+    #geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+                width=0.07, alpha=0.5, size=3)+
+    labs(y = "log2(peptide abundance)", x=NULL) +
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+}
+
+```
+
+
+
+
+```{r}
+F3d1 <- cgADpep(spep.df, 8, smeta.new) + labs(title="Abeta 17-28")
+
+F3d2 <- cgADpep(spep.df, 11, smeta.new) + labs(title="Tau 195-209")
+
+F3d3 <- cgADpep(spep.df, 14, smeta.new) + labs(title="Tau MBR 354-369")
+
+F3d4 <- cgADpep(spep.df, 3, smeta.new) + labs(title="ApoE 199-207")
+```
+
+
+```{r}
+F3cd <- ggarrange(F3c1, F3c2, F3c3a, F3d1, F3d2, F3d3, ncol=3, nrow=2, common.legend = TRUE, 
+          legend="bottom", align=c("hv"))
+F3cd
+```
+
+
+## Differential abundance
+
+coefficient | Contrast    | Description
+------------|-------------|--------------------------------
+coef 1      | ADADD-ESADD | AutoDom AD - Early sporadic
+coef 2      | ADADD-LSADD | AutoDom AD - Late sporadic
+coef 3      | ADADD-HADNC | AutoDom AD - High ADNC
+coef 4      | ADADD-LADNC | AutoDom AD - Low ADNC
+coef 5      | ESADD-LSADD | Early sporadic - Late sporadic
+coef 6      | ESADD-HADNC | Early sporadic - High ADNC
+coef 7      | ESADD-LADNC | Early sporadic - Low ADNC
+coef 8      | LSADD-HADNC | Late sporadic - High ADNC
+coef 9      | LSADD-LADNC | Late sporadic - Low ADNC
+coef 10     | HADNC-LADNC | High ADNC - Low ADNC 
+
+
+```{r}
+##Perform limma differential abundance analysis on the peptide level
+peptide_5group_limma <- function(df, meta){
+  df <- df
+  meta <- meta
+  design <- model.matrix(~0+ factor(meta$Corr_group, level=c('Autosomal Dominant ADD', 
+                                                             'early Sporadic ADD', 'HCF/High ADNC', 
+                                                             'HCF/Low ADNC', 'late Sporadic ADD')))
+  colnames(design) <- c('ADADD', 'ESADD', 'HADNC', 'LADNC', 'LSADD')
+  
+  cnames <- df$peptide_id
+  smdf <- as.data.frame(df[,4:ncol(df)])
+  rownames(smdf) <- cnames
+  smdf <- data.matrix(smdf)
+  l2smdf <- log2(smdf)
+  fit <- lmFit(l2smdf, design)
+  contrast.matrix <- makeContrasts(ADADD-ESADD, ADADD-LSADD, ADADD-HADNC, 
+                                   ADADD-LADNC, ESADD-LSADD, ESADD-HADNC, 
+                                   ESADD-LADNC, LSADD-HADNC, LSADD-LADNC, 
+                                   HADNC-LADNC, levels=design)
+  fits <- contrasts.fit(fit, contrast.matrix)
+  fits <- eBayes(fits)
+
+  results <- decideTests(fits)
+  return(fits)
+}
+
+
+##create a table with the comparison and the number of entries with adj.P.Val <0.5
+comp5_sig <- function(f, r){
+    m <- vector("integer", r)
+    for(i in seq_len(r)) {
+        t <- topTable(f, coef=i, adjust="BH", n=Inf)
+        s <- sum(t$adj.P.Val < 0.05, na.rm=TRUE)
+        m[i] <- s
+    }
+    df <- as.data.frame(cbind("comparison"=c('adAD v. EsAD', 'adAD v. LsAD', 
+                                             'adAD v. HhNC', 'adAD v. HlNC', 
+                                             'EsAD v. LsAD', 'EsAD v. HhNC', 
+                                             'EsAD v. HlNC', 'LsAD v. HhNC', 
+                                             'LsAD v. HlNC', 'HhNC v. HlNC'), "n sig"=m))
+    return(df)
+}
+
+
+```
+
+
+Peptide
+```{r}
+spep.5limma <- peptide_5group_limma(spep.df, smeta.new)
+sig <- topTable(spep.5limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp5_sig(spep.5limma, 10)
+```
+
+```{r}
+sESLS <- topTable(spep.5limma, coef=5, adjust="BH", n=Inf)
+head(sESLS)
+```
+
+
+# Supplemental figure3.
+
+```{r}
+test <- cbind("peptide"=rownames(sESLS), sESLS)
+peps_f3 <- test %>% filter(grepl('LVFFAE|SGYSSPG|NITHVPGGGNKK|LLGHK|VESLEQ', peptide))
+head(peps_f3)
+```
+
+
+
+```{r}
+#write.csv(sAES, "smtg_adADvEsAD.csv")
+#write.csv(sALS, "smtg_adADvLsAD.csv")
+#write.csv(sAHN, "smtg_adADvHhNC.csv")
+#write.csv(sALN, "smtg_adADvHlNC.csv")
+
+#write.csv(sESLS, "smtg_EsADvLsAD.csv")
+#write.csv(sESHN, "smtg_EsADvHhNC.csv")
+#write.csv(sESLN, "smtg_EsADvHlNC.csv")
+
+#write.csv(sLSHN, "smtg_LsADvHhNC.csv")
+#write.csv(sLSLN, "smtg_LsADvHlNC.csv")
+
+#write.csv(sHNLN, "smtg_HhNCvHlNC.csv")
+```
+
+
+
+#### SORL1
+
+
+```{r}
+#Intensity plot instead.
+df <- spep.df %>% filter(grepl("LLGHK", peptide))
+#df <- spep.df %>% filter(str_detect(protein, pep))
+meta <- smeta.new
+tdf <- as.data.frame(t(df[,4:ncol(df)]))
+tdf <- log2(tdf)
+head(tdf)
+colnames(tdf) <- tdf$peptide
+tdf <- cbind("peptide"=tdf, meta[,2:ncol(meta)])
+head(tdf)
+```
+
+
+```{r}
+ggplot(tdf, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = tdf[,1], fill=as.factor(Corr_group))) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', 
+                shape = 21, width=0.07, alpha=0.5, size=2)+
+    labs(title= "SORL1 - GNECLLGHK", y = NULL, x=NULL) +
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    theme_bw()+
+    #scale_y_continuous(limits=c(1,25))+
+    theme(axis.text.x=element_blank())
+
+```
+
+
+```{r}
+cgADpep(spep.df, 5, smeta.new) + labs(title="APP 439-450")
+```
+
+
+
+# Supplemental Table 2
+
+```{r}
+head(smeta.new)
+```
+
+
+```{r}
+meta <- smeta.new %>% filter(grepl("Sporadic ADD", Condition))
+head(meta)
+```
+
+
+```{r message=FALSE}
+library(Gmisc, quietly = TRUE)
+#Function to write out statistics: number of samples in each category & (percent of total) -or- mean & (sd)
+getTable1Stats <- function(x, digits = 2, ...){
+  getDescriptionStatsBy(x = x, 
+                        by = meta$Corr_group,
+                        digits = digits,
+                        continuous_fn = describeMean,
+                        header_count = TRUE,
+                        #statistics = TRUE,
+                        ...)
+  
+}
+
+#generating lists for each category of interest
+t1 <- list()
+
+t1[["Sex"]] <- getTable1Stats(meta$Sex)
+t1[["Age"]] <- getTable1Stats(meta$Age)
+t1[["last MMSE"]] <- getTable1Stats(meta$last.Mmse)
+t1[["PMI (hrs)"]] <- getTable1Stats(meta$PMI.hrs)
+t1[["APOE genotype"]] <- getTable1Stats(meta$APOE.Alleles)
+t1[["Braak score"]] <- getTable1Stats(meta$Braak.num)
+t1[["CERAD score"]] <- getTable1Stats(meta$CERAD.Score)
+t1[["micro"]] <- getTable1Stats(meta$micro_AmyloidAngiopathyOccipitalLobe_ID)
+t1[["GE"]] <- getTable1Stats(meta$GE_atherosclerosis_ID)
+
+#merging statistics into a output table
+mergeDesc(t1, 
+          htmlTable_args = list(css.rgroup=""))
+```
+
+
+
+# Supplemental figure 3. SMTG proteome clustering
+
+
+```{r}
+### A) PCA on correlated peptides
+
+plot_corr_pca <- function(cor, df, meta){
+  sig <- cor$peptide
+  df <- df[df$peptide %in% sig, ]
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- df$peptide
+  tdf <- log2(tdf)
+  tdf <- as.data.frame(cbind("Corr_group"=meta$Corr_group, tdf))
+  pca <- prcomp(tdf[,2:ncol(tdf)], scale=T)
+  
+  p1 <- autoplot(pca, data=tdf, colour='black', fill='Corr_group', 
+                 size=4, shape='Corr_group') + 
+    geom_hline(yintercept=0, alpha=0.2, linetype="dashed")+
+    geom_vline(xintercept=0, alpha=0.2, linetype="dashed")+
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    scale_shape_manual(values=c(21,22,23,24,25), name = "Condition")+
+    theme_classic() +
+    theme(panel.border=element_rect(colour = "black", fill = NA))
+  
+  p1
+}
+  
+
+### B) PCA on all peptides
+plot_pca <- function(df, meta){
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- df$peptide
+  tdf <- log2(tdf)
+  tdf <- as.data.frame(cbind("Corr_group"=meta$Corr_group, tdf))
+  pca <- prcomp(tdf[,2:ncol(tdf)], scale=T)
+  
+  p1 <- autoplot(pca, data=tdf, colour="black", fill='Corr_group', 
+                 size=4, shape='Corr_group') + 
+    geom_hline(yintercept=0, alpha=0.2, linetype="dashed")+
+    geom_vline(xintercept=0, alpha=0.2, linetype="dashed")+
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    scale_shape_manual(values=c(21,22,23,24,25), name = "Condition")+
+    theme_classic() +
+    theme(panel.border=element_rect(colour = "black", fill = NA))
+
+  p1
+}
+```
+
+```{r fig.width=12, fig.height=6}
+#SMTG
+SF3a<- plot_corr_pca(sLVF, spep.df, smeta.new) + labs(title="SMTG - AB correlated peptides")
+SF3b<-plot_pca(spep.df, smeta.new)  + labs(title="SMTG - all peptides")
+
+SF3ab <- ggarrange(SF3a, SF3b, ncol=2, common.legend=TRUE, legend="bottom", 
+                   align="hv")
+#Hipp
+h.corr <- h.pep.corr
+pepID <- h.corr$peptide
+h.corr <- h.corr %>% tidyr::separate(peptide, sep =" @ ", into=c("peptide", "protein"), 
+                                     remove = TRUE)
+h.corr <- cbind("peptide_id" = pepID, h.corr)
+
+hLVF <- h.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+
+
+SF3c<- plot_corr_pca(hLVF, hpep.df, hmeta.new) + labs(title="Hipp - AB correlated peptides")
+
+SF3d <- plot_pca(hpep.df, hmeta.new) + labs(title="Hipp - all peptides")
+
+SF3cd <- ggarrange(SF3c, SF3d, ncol=2, common.legend=TRUE, legend="bottom", 
+                   align="hv")
+
+#IPL
+i.corr <- i.pep.corr
+pepID <- i.corr$peptide
+i.corr <- i.corr %>% tidyr::separate(peptide, sep =" @ ", into=c("peptide", "protein"), 
+                                     remove = TRUE)
+i.corr <- cbind("peptide_id" = pepID, i.corr)
+
+iLVF <- i.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+
+SF3e<- plot_corr_pca(iLVF, ipep.df, imeta.new) + labs(title="IPL - AB correlated peptides")
+
+SF3f <- plot_pca(ipep.df, imeta.new)+ labs(title="IPL - all peptides")
+
+SF3ef <- ggarrange(SF3e, SF3f, ncol=2, common.legend=TRUE, legend="bottom", 
+                   align="hv")
+
+#Caudate
+c.corr <- c.pep.corr
+pepID <- c.corr$peptide
+c.corr <- c.corr %>% tidyr::separate(peptide, sep =" @ ", into=c("peptide", "protein"), 
+                                     remove = TRUE)
+c.corr <- cbind("peptide_id" = pepID, c.corr)
+
+cLVF <- c.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+
+
+
+SF3g<- plot_corr_pca(cLVF, cpep.df, cmeta.new) + labs(title="Caudate - AB correlated peptides")
+
+SF3h <- plot_pca(cpep.df, cmeta.new) + labs(title="Caudate - all peptides")
+
+SF3gh <- ggarrange(SF3g, SF3h, ncol=2, common.legend=TRUE, legend="bottom", 
+                   align="hv")
+```
+
+
+```{r fig.width=12, fig.height=6}
+SF3 <- ggarrange(SF3d, SF3c, SF3b, SF3a, SF3f, SF3e, SF3h, SF3g, nrow=2, ncol=4, common.legend=TRUE, legend="bottom", 
+                   align="hv")
+SF3
+```
+
+
+### C & D) trajectory analysis from Ben @ Cajal.
+
+
+
+# Supplemental figure 4. Separations by SMTG sporadic groups
+
+### A) IPL
+
+### B) Hipp
+
+### C) CN
+
+
+
+
+
+
+
+
+# Figure 4 
+
+coefficient | Contrast    | Description
+------------|-------------|--------------------------------
+coef 1      | ADADD-ESADD | AutoDom AD - Early sporadic
+coef 2      | ADADD-LSADD | AutoDom AD - Late sporadic
+coef 3      | ADADD-HADNC | AutoDom AD - High ADNC
+coef 4      | ADADD-LADNC | AutoDom AD - Low ADNC
+coef 5      | ESADD-LSADD | Early sporadic - Late sporadic
+coef 6      | ESADD-HADNC | Early sporadic - High ADNC
+coef 7      | ESADD-LADNC | Early sporadic - Low ADNC
+coef 8      | LSADD-HADNC | Late sporadic - High ADNC
+coef 9      | LSADD-LADNC | Late sporadic - Low ADNC
+coef 10     | HADNC-LADNC | High ADNC - Low ADNC 
+
+
+```{r}
+##Perform limma differential abundance analysis on the peptide level
+peptide_5group_limma <- function(df, meta){
+  df <- df
+  meta <- meta
+  design <- model.matrix(~0+ factor(meta$Corr_group, level=c('Autosomal Dominant ADD', 
+                                                             'early Sporadic ADD', 'HCF/High ADNC', 
+                                                             'HCF/Low ADNC', 'late Sporadic ADD')))
+  colnames(design) <- c('ADADD', 'ESADD', 'HADNC', 'LADNC', 'LSADD')
+  
+  cnames <- df$peptide_id
+  smdf <- as.data.frame(df[,4:ncol(df)])
+  rownames(smdf) <- cnames
+  smdf <- data.matrix(smdf)
+  l2smdf <- log2(smdf)
+  fit <- lmFit(l2smdf, design)
+  contrast.matrix <- makeContrasts(ADADD-ESADD, ADADD-LSADD, ADADD-HADNC, 
+                                   ADADD-LADNC, ESADD-LSADD, ESADD-HADNC, 
+                                   ESADD-LADNC, LSADD-HADNC, LSADD-LADNC, 
+                                   HADNC-LADNC, levels=design)
+  fits <- contrasts.fit(fit, contrast.matrix)
+  fits <- eBayes(fits)
+
+  results <- decideTests(fits)
+  return(fits)
+}
+
+
+##create a table with the comparison and the number of entries with adj.P.Val <0.5
+comp5_sig <- function(f, r){
+    m <- vector("integer", r)
+    for(i in seq_len(r)) {
+        t <- topTable(f, coef=i, adjust="BH", n=Inf)
+        s <- sum(t$adj.P.Val < 0.05, na.rm=TRUE)
+        m[i] <- s
+    }
+    df <- as.data.frame(cbind("comparison"=c('adAD v. EsAD', 'adAD v. LsAD', 
+                                             'adAD v. HhNC', 'adAD v. HlNC', 
+                                             'EsAD v. LsAD', 'EsAD v. HhNC', 
+                                             'EsAD v. HlNC', 'LsAD v. HhNC', 
+                                             'LsAD v. HlNC', 'HhNC v. HlNC'), "n sig"=m))
+    return(df)
+}
+
+
+```
+
+
+Peptide
+```{r}
+spep.5limma <- peptide_5group_limma(spep.df, smeta.new)
+sig <- topTable(spep.5limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+comp5_sig(spep.5limma, 10)
+```
+
+```{r}
+sESLS <- topTable(spep.5limma, coef=5, adjust="BH", n=Inf)
+head(sESLS)
+```
+
+```{r}
+test <- cbind("peptide"=rownames(sESLS), sESLS)
+head(test)
+```
+
+```{r}
+df <- test %>% filter(grepl("SORL", peptide))
+head(df)
+```
+
+
+```{r}
+df <- s.pep.corr %>% filter(grepl("SORL", peptide))
+head(df)
+```
+
+
+```{r}
+#write.csv(sAES, "smtg_adADvEsAD.csv")
+#write.csv(sALS, "smtg_adADvLsAD.csv")
+#write.csv(sAHN, "smtg_adADvHhNC.csv")
+#write.csv(sALN, "smtg_adADvHlNC.csv")
+
+#write.csv(sESLS, "smtg_EsADvLsAD.csv")
+#write.csv(sESHN, "smtg_EsADvHhNC.csv")
+#write.csv(sESLN, "smtg_EsADvHlNC.csv")
+
+#write.csv(sLSHN, "smtg_LsADvHhNC.csv")
+#write.csv(sLSLN, "smtg_LsADvHlNC.csv")
+
+#write.csv(sHNLN, "smtg_HhNCvHlNC.csv")
+```
+
+
+
+### A) Volcano plot
+
+```{r}
+pep <- rownames(sESLS)
+sESLS <- cbind("peptide_id"=pep, sESLS)
+head(sESLS)
+prot <- spep.df[,1:3]
+head(prot)
+psESLS <- sESLS %>% inner_join(prot, by="peptide_id")
+head(psESLS)
+```
+
+
+```{r}
+F4a <-ggplot(psESLS, aes(x=logFC, y=-log10(P.Value))) +
+  geom_point(alpha=0.3) +
+  geom_point(data=filter(psESLS, adj.P.Val < 0.05 & abs(logFC) > 1), aes(x=logFC, y=-log10(P.Value)), color="white") +
+  geom_point(data=filter(psESLS, adj.P.Val < 0.05 & logFC < -1), aes(x=logFC, y=-log10(P.Value)), color="blue3", alpha=0.3) +
+  geom_point(data=filter(psESLS, adj.P.Val < 0.05 & logFC > 1), aes(x=logFC, y=-log10(P.Value)), color="red3", alpha=0.3) +
+  geom_vline(xintercept = c(-1, 1), col = "gray", linetype = 'dashed') +
+  geom_hline(yintercept = 2.1, col = "gray", linetype = 'dashed') + 
+  geom_text_repel(data=filter(psESLS, adj.P.Val < 0.05 & logFC < -1), 
+                   aes(label=paste(substr(protein,11,16))),
+                   fontface='bold',
+                   color="blue3",
+                   size=3,
+                   max.overlaps=(getOption("ggrepel.max.overlaps", default=20)),
+                   min.segment.length = 0.2,
+                   segment.color = 'grey30') +
+  geom_text_repel(data=filter(psESLS, adj.P.Val < 0.05 & logFC > 1), 
+                   aes(label=paste(substr(protein,11,16))),
+                   fontface='bold',
+                   color="red3",
+                   size=3,
+                   max.overlaps=(getOption("ggrepel.max.overlaps", default=30)),
+                   min.segment.length = 0.2,
+                   segment.color = 'grey30') +
+  #scale_y_continuous(limits=c(0,10))+
+  theme_bw()
+F4a
+```
+
+
+```{r}
+#write.csv(test, "G:/Shared drives/Deanna Plubell/AD_brain/Subtype_manuscript/sELADlm.csv", row.names=FALSE)
+```
+
+
+### B) Upset plot between comparisons?
+
+
+```{r}
+head(sAES)
+
+
+snsig <- as.data.frame(cbind("comparison"=c('AES', 'ALS', 'AHN', 'ALN', 'ESLS', 
+                                            'ESHN', 'ESLN', 'LSHN', 'LSLN', 'HNLN'), 
+                             "nsig"=c(s1, s2, s3, s4, s5, s6, s7, s8, s9)))
+
+snsig$nsig <- as.numeric(snsig$nsig)
+snsig
+```
+
+```{r}
+F4c <- ggplot(snsig, aes(x=comparison, y=nsig))+
+  geom_col(fill="#6d5ba3")+
+  labs(y="n significant peptides")+
+  theme_bw()
+
+F4c
+```
+
+
+### C) AHNK peptide plot?
+
+
+
+### D) ApoE protein plot?
+
+
+
+
+```{r}
+##Function to extract protein data, format it and plot it by group as a boxplot
+plot_sum_new <- function(df, prot, meta){
+  df <- df %>% filter(str_detect(protein, prot))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- tdf$protein
+  tdf[,1] <- scale(tdf[,1])
+  tdf <- cbind(tdf[,1], meta[,2:ncol(meta)])
+  
+  ggplot(tdf, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = tdf[,1], fill=as.factor(Corr_group))) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', 
+                shape = 21, width=0.07, alpha=0.5, size=2)+
+    labs(title= prot, y = NULL, x=NULL) +
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    theme_bw()+
+    theme(axis.text.x=element_blank())
+}
+
+```
+
+
+```{r}
+plot_sum_new(spro.df, 'AHNK', smeta.new) + labs(title="AHNK: SMTG")
+```
+
+```{r}
+head(psESLS)
+```
+
+Top Early:Late Sporadic
+
+```{r fig.width=12, fig.height=6}
+a.el <- plot_sum_new(spro.df, 'Q9Y697', smeta.new) + labs(title="NFS1: SMTG")
+
+b.el <- plot_sum_new(spro.df, 'Q6P1M0', smeta.new) + labs(title="S27A4: SMTG")
+
+c.el<-plot_sum_new(spro.df, 'P11177', smeta.new) + labs(title="ODPB: SMTG")
+
+d.el<-plot_sum_new(spro.df, 'O43678', smeta.new) + labs(title="NDUA2: SMTG", 
+                                                        y = "z-score protein abundance")
+
+e.el<-plot_sum_new(spro.df, 'Q8IV01', smeta.new) + labs(title="SYT12: SMTG")
+
+ggarrange(a.el, b.el,c.el,d.el,e.el, ncol=5, common.legend = TRUE, legend="bottom",align="hv")
+```
+
+
+
+1
+ILEDNSIPQVK @ sp|P11177|ODPB
+2
+WVVYTTEMNGK @ sp|Q9UI09|NDUAC
+3
+LQSQVLQAMR @ sp|Q9BU61|NDUF3
+5
+SNDYIGGC[+57]QLGISAK @ sp|Q9Y2J0|RP3A
+6
+FTTEEEVDYTVEK @ sp|Q9Y697|NFS1
+7
+VSLLPDEQIVGISR @ sp|Q8IV01|SYT12
+
+
+
+
+2
+SKLPNTVLGK @ sp|Q9H4M9|EHD1
+
+NSSYFVEWIPNNVK @ sp|P04350|TBB4A, sp|P07437|TBB5, sp|P68371|TBB4B, sp|Q13509|TBB3, sp|Q13885|TBB2A, sp|Q9BUF5|TBB6, sp|Q9BVA1|TBB2B
+5.6933
+
+	
+LRDLEDSLAR @ sp|P02545|LMNA
+
+sp|Q9H4M9|EHD1
+sp|P04350|TBB4A, sp|P07437|TBB5, sp|P68371|TBB4B, sp|Q13509|TBB3, sp|Q13885|TBB2A, sp|Q9BUF5|TBB6, sp|Q9BVA1|TBB2B
+sp|P02545|LMNA
+sp|Q9Y490|TLN1
+sp|Q09666|AHNK
+sp|Q9Y490|TLN1
+sp|P10636|TAU
+sp|Q96HC4|PDLI5
+
+```{r fig.width=12, fig.height=6}
+a.el<-plot_sum_new(spro.df, 'P11177', smeta.new) + labs(title="ODPB: SMTG")
+b.el <- plot_sum_new(spro.df, 'Q9UI09', smeta.new) + labs(title="NDUAC: SMTG")
+c.el<-plot_sum_new(spro.df, 'Q9Y2J0', smeta.new) + labs(title="RP3A: SMTG")
+d.el<- plot_sum_new(spro.df, 'Q9Y697', smeta.new) + labs(title="NFS1: SMTG")
+e.el<-plot_sum_new(spro.df, 'Q8IV01', smeta.new) + labs(title="SYT12: SMTG")
+
+
+
+f.el<-plot_sum_new(spro.df, 'Q9H4M9', smeta.new) + labs(title="EHD1: SMTG")
+g.el<-plot_sum_new(spro.df, 'P02545', smeta.new) + labs(title="LMNA: SMTG")
+h.el<-plot_sum_new(spro.df, 'Q9Y490', smeta.new) + labs(title="TLN1: SMTG")
+i.el<-plot_sum_new(spro.df, 'Q96HC4', smeta.new) + labs(title="PDLI5: SMTG")
+j.el<-plot_sum_new(spro.df, 'APOE', smeta.new) + labs(title="APOE: SMTG")
+
+  
+ggarrange(a.el, b.el,c.el,d.el,e.el, f.el, g.el, h.el, i.el, j.el, ncol=5, nrow=2, common.legend = TRUE, legend="bottom",align="hv")
+```
+
+
+
+
+
+```{r fig.width=12, fig.height=6}
+a.el<-plot_sum_new(spro.df, 'P11177', smeta.new) + labs(title="ODPB: SMTG")
+
+b.el <- plot_sum_new(spro.df, 'Q9UI09', smeta.new) + labs(title="NDUAC: SMTG")
+
+c.el <- plot_sum_new(spro.df, 'Q9BU61', smeta.new) + labs(title="NDUF3: SMTG")
+
+d.el<-plot_sum_new(spro.df, 'Q9Y2J0', smeta.new) + labs(title="RP3A: SMTG")
+
+e.el<- plot_sum_new(spro.df, 'Q9Y697', smeta.new) + labs(title="NFS1: SMTG")
+
+f.el<-plot_sum_new(spro.df, 'Q8IV01', smeta.new) + labs(title="SYT12: SMTG")
+
+g.el<-plot_sum_new(spro.df, 'Q9H4M9', smeta.new) + labs(title="EHD1: SMTG")
+h.el<-plot_sum_new(spro.df, 'P04350', smeta.new) + labs(title="TBB: SMTG")
+
+ggarrange(a.el, b.el,c.el,d.el,e.el, f.el, g.el, h.el, ncol=4, common.legend = TRUE, legend="bottom",align="hv")
+```
+
+
+
+ADAD:Late sporadic
+
+```{r eval=FALSE}
+head(psALS)
+```
+
+
+```{r fig.width=12, fig.height=6}
+a.al<-plot_sum_new(spro.df, 'Q13501', smeta.new) + labs(title="SQSTM: SMTG")
+
+b.al<-plot_sum_new(spro.df, 'Q9Y2J2', smeta.new) + labs(title="E41L3: SMTG")
+
+c.al<-plot_sum_new(spro.df, 'P02649', smeta.new) + labs(title="APOE: SMTG")
+
+d.al<-plot_sum_new(spro.df, 'P29120', smeta.new) + labs(title="NEC1: SMTG")
+
+e.al<-plot_sum_new(spro.df, 'Q9NZQ3', smeta.new) + labs(title="SPN90: SMTG")
+
+ggarrange(a.al, b.al,c.al,d.al,e.al, ncol=5, common.legend = TRUE, legend="bottom",align="hv")
+```
+
+
+ADAD:Early Sporadic
+
+
+```{r eval=FALSE}
+head(psAES)
+```
+
+(APOE is top; see above)
+
+```{r fig.width=4.8, fig.height=6}
+a.ae<-plot_sum_new(spro.df, 'P25786', smeta.new) + labs(title="PSA1: SMTG")
+
+b.ae<-plot_sum_new(spro.df, 'P25054', smeta.new) + labs(title="APC: SMTG")
+
+ggarrange(a.ae, b.ae, ncol=2, common.legend = TRUE, legend="bottom",align="hv")
+```
+
+```{r}
+F4d <- ggarrange(d.el,e.el, a.al, b.al,c.al, a.ae, b.ae, ncol=7, common.legend = TRUE, 
+                 legend="bottom",align="hv")
+```
+
+```{r}
+F4a
+F4c
+F4d
+```
+
+```{r}
+F4top <- ggarrange(F4a, NULL, F4c, ncol=3, align=c("h"))
+F4 <- ggarrange(F4top, F4d, nrow=2 )
+F4
+```
+
+
+
+```{r fig.height=12, fig.width=9}
+s.corr <- s.pep.corr
+pepID <- s.corr$peptide
+s.corr <- s.corr %>% tidyr::separate(peptide, sep =" @ ", 
+                                     into=c("peptide", "protein"), remove = TRUE)
+s.corr <- cbind("peptide_id" = pepID, s.corr)
+
+sLVF <- s.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+
+F3a <- corr_htmp(sLVF, spep.df, smeta.df, 'ward.D2')
+```
+
+
+
+
+# Figure 5. IPL
+
+### A) Htmp
+
+
+```{r fig.height=12, fig.width=9}
+i.corr <- i.pep.corr
+pepID <- i.corr$peptide
+i.corr <- i.corr %>% tidyr::separate(peptide, sep =" @ ", 
+                                     into=c("peptide", "protein"), remove = TRUE)
+i.corr <- cbind("peptide_id" = pepID, i.corr)
+
+iLVF <- i.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+
+sF3a <- corr_htmp(iLVF, ipep.df, imeta.df, 'ward.D2')
+
+sF3a
+```
+
+```{r}
+head(i.corr)
+```
+
+
+```{r}
+iLVF <- i.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide, protein, LVFF.corr)
+write.csv(iLVF, "LVF_ipl.csv")
+```
+
+
+```{r fig.height=12, fig.width=9}
+iIGS<- i.corr %>% filter(IGSL.p.bon< 0.05) %>% select(peptide)
+corr_htmp(iIGS, ipep.df, imeta.df, 'ward.D2')
+```
+
+### B) GO
+
+
+### C) sAD subgroup plots
+
+```{r}
+F5c1 <- cgADpep(ipep.df, 8, imeta.new) + labs(title="Abeta 17-28")
+
+F5c2 <- cgADpep(ipep.df, 11, imeta.new) + labs(title="Tau 195-209")
+
+F5c3 <- cgADpep(ipep.df, 14, imeta.new) + labs(title="Tau MBR 354-369")
+
+F5c4 <- cgADpep(ipep.df, 3, imeta.new) + labs(title="ApoE 199-207")
+
+F5c <- ggarrange(F5c1, F5c2, F5c3, F5c4, ncol=4, legend="bottom", common.legend=TRUE)
+```
+
+
+
+Peptide
+```{r}
+ipep.5limma <- peptide_5group_limma(ipep.df, imeta.new)
+sig <- topTable(ipep.5limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+i5nsig <-as.data.frame(comp5_sig(ipep.5limma, 10))
+i5nsig$`n sig` <- as.numeric(i5nsig$`n sig`)
+i5nsig
+
+ggplot(i5nsig, aes(x=comparison, y=`n sig`))+
+  geom_col(fill="#6d5ba3")+
+  labs(y="n significant peptides")+
+  theme_bw()
+```
+
+```{r}
+iESLS <- topTable(ipep.5limma, coef=5, adjust="BH", n=Inf)
+head(iESLS)
+```
+
+### D) 4 cond. sig
+
+```{r}
+insig <-as.data.frame(comp_sig(ipep.4limma, 6))
+insig$`n sig` <- as.numeric(insig$`n sig`)
+head(insig)
+```
+
+
+```{r}
+F5d <- ggplot(insig, aes(x=comparison, y=`n sig`))+
+  geom_col(fill="#6d5ba3")+
+  labs(y="n significant peptides")+
+  theme_bw()
+
+F5d
+```
+
+```{r}
+iADAS <- topTable(ipep.4limma, coef=1, adjust="BH", n=Inf)
+head(iADAS)
+```
+
+```{r}
+write.csv(iADAS, "adADvsAD_ipl4.csv")
+```
+
+### D) Volcano
+
+```{r}
+pep <- rownames(iADAS)
+iADAS <- cbind("peptide_id"=pep, iADAS)
+head(iADAS)
+prot <- ipep.df[,1:3]
+head(prot)
+piADAS <- iADAS %>% inner_join(prot, by="peptide_id")
+head(piADAS)
+```
+
+
+```{r}
+F5e <-ggplot(piADAS, aes(x=logFC, y=-log10(P.Value))) +
+  geom_point(alpha=0.3) +
+  geom_point(data=filter(piADAS, adj.P.Val < 0.05 & abs(logFC) > 1), aes(x=logFC, y=-log10(P.Value)), color="white") +
+  geom_point(data=filter(piADAS, adj.P.Val < 0.05 & logFC < -1), aes(x=logFC, y=-log10(P.Value)), color="blue3", alpha=0.3) +
+  geom_point(data=filter(piADAS, adj.P.Val < 0.05 & logFC > 1), aes(x=logFC, y=-log10(P.Value)), color="red3", alpha=0.3) +
+  geom_vline(xintercept = c(-1, 1), col = "gray", linetype = 'dashed') +
+  geom_hline(yintercept = 2.1, col = "gray", linetype = 'dashed') + 
+  geom_text_repel(data=filter(piADAS, adj.P.Val < 0.05 & logFC < -1), 
+                   aes(label=paste(substr(protein,11,16))),
+                   fontface='bold',
+                   color="blue3",
+                   size=3,
+                   max.overlaps=(getOption("ggrepel.max.overlaps", default=20)),
+                   min.segment.length = 0.2,
+                   segment.color = 'grey30') +
+  geom_text_repel(data=filter(piADAS, adj.P.Val < 0.05 & logFC > 1), 
+                   aes(label=paste(substr(protein,11,16))),
+                   fontface='bold',
+                   color="red3",
+                   size=3,
+                   max.overlaps=(getOption("ggrepel.max.overlaps", default=30)),
+                   min.segment.length = 0.2,
+                   segment.color = 'grey30') +
+  #scale_y_continuous(limits=c(0,10))+
+  theme_bw()
+F5e
+```
+
+
+```{r}
+#write.csv(test, "G:/Shared drives/Deanna Plubell/AD_brain/Subtype_manuscript/sELADlm.csv", row.names=FALSE)
+```
+
+
+
+
+```{r}
+F5de <- ggarrange(F5d, F5e, ncol=2, widths =c(1,2))
+F5de
+```
+
+
+```{r}
+F5cde <- ggarrange(F5c, F5de, nrow=2, heights=c(1.2,2))
+F5cde
+```
+
+
+# Supplemental figure. Correlation heatmaps & GO
+
+### B) Hipp
+
+```{r}
+library(ggplotify)
+```
+
+```{r fig.height=5, fig.width=9}
+h.corr <- h.pep.corr
+pepID <- h.corr$peptide
+h.corr <- h.corr %>% tidyr::separate(peptide, sep =" @ ", into=c("peptide", "protein"), 
+                                     remove = TRUE)
+h.corr <- cbind("peptide_id" = pepID, h.corr)
+
+hLVF <- h.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+
+SF3b <- corr_htmp(hLVF, hpep.df, hmeta.df, 'ward.D2')
+SF3b
+```
+
+### C) CN
+
+### D) IPL GO
+
+### E) Hipp GO
+
+### F) CN GO
+
+
+
+
+
+# Figure 6. Caudate stuff
+
+
+### A) Corr Heatmap
+
+
+```{r}
+corr_htmp <- function(cor, df, meta, clus_meth){
+  sig <- cor$peptide
+  df <- df[df$peptide %in% sig, ]
+  cnames <- df$peptide_id
+  mdf <- as.data.frame(df[,4:ncol(df)])
+  rownames(mdf) <- cnames
+  mdf <- data.matrix(mdf)
+
+  annotation <- meta %>% select(Condition, Cognitive.Status, Age, Sex, Mutation.Gene, 
+                                    APOE.Alleles)
+  
+  rownames(annotation) <- meta[,2]
+  
+  pheatmap(mdf, border_color=NA, scale="row", annotation_col=annotation, 
+           clustering_method=clus_meth,
+           show_rownames = T, show_colnames = F, 
+           color=colorRampPalette(c("blue3", "white", "red2"))(35) )
+}
+
+```
+
+
+```{r fig.height=5, fig.width=9}
+c.corr <- c.pep.corr
+pepID <- c.corr$peptide
+c.corr <- c.corr %>% tidyr::separate(peptide, sep =" @ ", into=c("peptide", "protein"), 
+                                     remove = TRUE)
+c.corr <- cbind("peptide_id" = pepID, c.corr)
+
+cLVF <- c.corr %>% filter(LVFF.p.bon< 0.05) %>% select(peptide)
+
+corr_htmp(cLVF, cpep.df, cmeta.df, 'ward.D2')
+```
+
+corr_htmp(cLVF, cpep.df, cmeta.df, 'ward.D2')
+
+
+```{r}
+head(c.corr)
+```
+
+```{r}
+write.csv(c.corr, "caud_corr.csv")
+```
+
+
+### B) peptides
+
+```{r}
+cADHN <- topTable(cpep.4limma, coef=1, adjust="BH", n=Inf)
+head(cADHN)
+
+write.csv(cADHN, "adADvsAD_ipl4.csv")
+```
+
+
+
+```{r}
+F6ba <-cgADpep(cpep.df, 8, cmeta.new) + labs(title="Abeta 17-28")
+
+#F6bb <-cgADpep(cpep.df, 11, cmeta.new) + labs(title="Tau 195-209")
+
+F6bb <-cgADpep(cpep.df, 14, cmeta.new) + labs(title="Tau MBR 354-369")
+
+F6bc <- cgADpep(cpep.df, 3, cmeta.new) + labs(title="ApoE 199-207")
+
+F6b <- ggarrange(F6ba, F6bb, F6bc, ncol=3, legend="bottom", common.legend=TRUE)
+```
+
+
+### C) Sig
+
+```{r}
+cnsig <-as.data.frame(comp_sig(ipep.4limma, 6))
+cnsig$`n sig` <- as.numeric(cnsig$`n sig`)
+head(cnsig)
+```
+
+
+Other 5 group:
+Peptide
+```{r}
+cpep.5limma <- peptide_5group_limma(cpep.df, cmeta.new)
+sig <- topTable(cpep.5limma, adjust="BH", n=Inf)
+sum(sig$adj.P.Val < 0.05, na.rm=TRUE)
+
+c5nsig <-as.data.frame(comp5_sig(cpep.5limma, 10))
+c5nsig$`n sig` <- as.numeric(c5nsig$`n sig`)
+c5nsig
+```
+
+```{r}
+##Function to extract protein data, format it and plot it by group as a boxplot
+plot_sum_new <- function(df, prot, meta){
+  df <- df %>% filter(str_detect(protein, prot))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- tdf$protein
+  tdf[,1] <- scale(tdf[,1])
+  tdf <- cbind(tdf[,1], meta[,2:ncol(meta)])
+  
+  ggplot(tdf, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = tdf[,1], fill=as.factor(Corr_group))) +
+    geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', 
+                shape = 21, width=0.07, alpha=0.5, size=2)+
+    labs(title= prot, y = NULL, x=NULL) +
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    theme_bw()+
+    theme(axis.text.x=element_blank())
+}
+
+```
+
+O14810
+O95631
+O95817
+P21741
+
+sp|O14810|CPLX1
+sp|O95631|NET1
+sp|O95817|BAG3
+sp|P21741|MK
+
+
+```{r}
+plot_sum_new(cpro.df, 'O14810', cmeta.new) #+ labs(title="NET1: caud")
+plot_sum_new(cpro.df, 'O95631', cmeta.new) #+ labs(title="NET1: caud")
+plot_sum_new(cpro.df, 'O95817', cmeta.new) #+ labs(title="NET1: caud")
+plot_sum_new(cpro.df, 'P21741', cmeta.new) #+ labs(title="NET1: caud")
+```
+
+
+```{r}
+plot_sum_new(cpro.df, 'NET1', cmeta.new) + labs(title="NET1: caud")
+```
+
+```{r}
+plot_sum_new(cpro.df, 'MK', cmeta.new) + labs(title="NET1: caud")
+```
+
+
+### D) Volcano
+
+```{r}
+pep <- rownames(cADHN)
+cADHN <- cbind("peptide_id"=pep, cADHN)
+head(cADHN)
+prot <- ipep.df[,1:3]
+head(prot)
+pCADHN <- cADHN %>% inner_join(prot, by="peptide_id")
+head(pCADHN)
+```
+
+```{r}
+write.csv(pCADHN, "pCaud_adADvHNC.csv")
+```
+
+
+
+
+
+```{r}
+F6d <-ggplot(pCADHN, aes(x=logFC, y=-log10(P.Value))) +
+  geom_point(alpha=0.3) +
+  geom_point(data=filter(pCADHN, adj.P.Val < 0.05 & abs(logFC) > 1), aes(x=logFC, y=-log10(P.Value)), color="white") +
+  geom_point(data=filter(pCADHN, adj.P.Val < 0.05 & logFC < -1), aes(x=logFC, y=-log10(P.Value)), color="blue3", alpha=0.3) +
+  geom_point(data=filter(pCADHN, adj.P.Val < 0.05 & logFC > 1), aes(x=logFC, y=-log10(P.Value)), color="red3", alpha=0.3) +
+  geom_vline(xintercept = c(-1, 1), col = "gray", linetype = 'dashed') +
+  geom_hline(yintercept = 2.1, col = "gray", linetype = 'dashed') + 
+  geom_text_repel(data=filter(pCADHN, adj.P.Val < 0.05 & logFC < -1), 
+                   aes(label=paste(substr(protein,11,16))),
+                   fontface='bold',
+                   color="blue3",
+                   size=3,
+                   max.overlaps=(getOption("ggrepel.max.overlaps", default=20)),
+                   min.segment.length = 0.2,
+                   segment.color = 'grey30') +
+  geom_text_repel(data=filter(pCADHN, adj.P.Val < 0.05 & logFC > 1), 
+                   aes(label=paste(substr(protein,11,16))),
+                   fontface='bold',
+                   color="red3",
+                   size=3,
+                   max.overlaps=(getOption("ggrepel.max.overlaps", default=30)),
+                   min.segment.length = 0.2,
+                   segment.color = 'grey30') +
+  #scale_y_continuous(limits=c(0,10))+
+  theme_bw()
+F6d
+```
+
+
+```{r fig.width=12, fig.height=6}
+a.el <- plot_sum_new(spro.df, 'Q9Y697', smeta.new) + labs(title="NFS1: SMTG")
+
+b.el <- plot_sum_new(spro.df, 'Q6P1M0', smeta.new) + labs(title="S27A4: SMTG")
+
+c.el<-plot_sum_new(spro.df, 'P11177', smeta.new) + labs(title="ODPB: SMTG")
+
+d.el<-plot_sum_new(spro.df, 'O43678', smeta.new) + labs(title="NDUA2: SMTG", 
+                                                        y = "z-score protein abundance")
+
+e.el<-plot_sum_new(spro.df, 'Q8IV01', smeta.new) + labs(title="SYT12: SMTG")
+
+ggarrange(a.el, b.el,c.el,d.el,e.el, ncol=5, common.legend = TRUE, legend="bottom",align="hv")
+```
+
+
+
+
+# Figure - supplemental figure regions
+
+Overlap with smtg?
+
+```{r}
+##Function to extract protein data, format it and plot it by group as a boxplot
+plot_sumi <- function(df, prot, meta){
+  df <- df %>% filter(str_detect(protein, prot))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  #tdf[,1] <- log2(tdf[,1])
+  
+  tdf <- as.data.frame(cbind(tdf, "Condition" = meta[,3]))
+  
+  level_order <- c('HCF/Low ADNC', 'HCF/High ADNC', 'Sporadic ADD', 'Autosomal Dominant ADD')
+  
+  ggplot(tdf, aes(x = factor(Condition, level=Cond_order), 
+                  y = tdf[,1], fill=as.factor(Condition))) +
+    #geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape = NA) +
+    geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+    geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.08, alpha=0.5, size=2)+
+    labs(title= prot, y = "summed protein area", x=NULL) +
+    scale_fill_manual(values=Cond_palette, 
+                      name = "Condition") +
+    #scale_y_continuous(trans="log2")+
+    theme_bw() +
+    theme(axis.text.x=element_blank())
+}
+
+```
+
+
+MSN
+```{r}
+c.ppr <- plot_sumi(cpro.df, 'PPR1B', cmeta.df) + labs(title="PPR1B: Caud") + 
+  scale_y_continuous(limits = c(1000000, 90000000), breaks = scales::pretty_breaks(n = 5))
+
+s.ppr <- plot_sumi(spro.df, 'PPR1B', smeta.df) + labs(title="PPR1B: SMTG") + 
+  scale_y_continuous(limits = c(1000000, 90000000), breaks = scales::pretty_breaks(n = 5))
+
+
+i.ppr <- plot_sumi(ipro.df, 'PPR1B', imeta.df) + labs(title="PPR1B: IPL") + 
+  scale_y_continuous(limits = c(1000000, 90000000), breaks = scales::pretty_breaks(n = 5))
+
+
+h.ppr <- plot_sumi(hpro.df, 'PPR1B', hmeta.df) + labs(title="MSN-PPR1B: Hipp") + 
+  scale_y_continuous(limits = c(1000000, 90000000), breaks = scales::pretty_breaks(n = 5))
+
+ppri<-ggarrange(h.ppr,s.ppr,i.ppr,c.ppr, ncol=4, common.legend = TRUE, legend="bottom")
+```
+
+
+
+
+
+Oligodendrocyte
+```{r}
+c.ma<- plot_sumi(cpro.df, 'MAG',cmeta.df) + scale_y_continuous(limits = c(0, 100000000), 
+                                                               breaks = scales::pretty_breaks(n = 5))
+
+s.ma<- plot_sumi(spro.df, 'MAG',smeta.df)+ scale_y_continuous(limits = c(0, 100000000), 
+                                                              breaks = scales::pretty_breaks(n = 5))
+
+i.ma<- plot_sumi(ipro.df, 'MAG',imeta.df)+ scale_y_continuous(limits = c(0, 100000000), 
+                                                              breaks = scales::pretty_breaks(n = 5))
+
+h.ma<- plot_sumi(hpro.df,'MAG',hmeta.df)+ labs(title="Oligo-MAG: Hipp")+ 
+  scale_y_continuous(limits = c(0, 100000000), breaks = scales::pretty_breaks(n = 5))
+
+mai <- ggarrange(h.ma,s.ma,i.ma,c.ma, ncol=4, common.legend = TRUE, legend="bottom")
+mai
+```
+
+Oligodendrocyte
+```{r}
+plot_sumi(hpro.df, 'MOG',hmeta.df)
+
+c.mo<-plot_sumi(cpro.df, 'MOG',cmeta.df) + scale_y_continuous(limits = c(0, 200000000), 
+                                                              breaks = scales::pretty_breaks(n = 5))
+
+
+s.mo<-plot_sumi(spro.df, 'MOG',smeta.df)+ scale_y_continuous(limits = c(0, 200000000), 
+                                                             breaks = scales::pretty_breaks(n = 5))
+
+
+i.mo<-plot_sumi(ipro.df, 'MOG',imeta.df)+ scale_y_continuous(limits = c(0, 200000000), 
+                                                             breaks = scales::pretty_breaks(n = 5))
+
+
+h.mo<-plot_sumi(hpro.df,'MOG',hmeta.df)+ labs(title="Oligo-MOG: Hipp")+ 
+  scale_y_continuous(limits = c(0, 200000000), breaks = scales::pretty_breaks(n = 5))
+
+moi <- ggarrange(h.mo,s.mo,i.mo,c.mo, ncol=4, common.legend = TRUE, legend="bottom")
+moi
+```
+
+
+MTAP2
+Neurons generally
+
+```{r}
+
+c.mt<-plot_sumi(cpro.df, 'MTAP',cmeta.df) + scale_y_continuous(limits = c(0, 50000000), 
+                                                               breaks = scales::pretty_breaks(n = 5))
+
+
+s.mt<-plot_sumi(spro.df, 'MTAP',smeta.df)+ scale_y_continuous(limits = c(0, 50000000), 
+                                                              breaks = scales::pretty_breaks(n = 5))
+
+
+i.mt<-plot_sumi(ipro.df, 'MTAP',imeta.df)+ scale_y_continuous(limits = c(0, 50000000), 
+                                                              breaks = scales::pretty_breaks(n = 5))
+
+
+h.mt<-plot_sumi(hpro.df,'MTAP',hmeta.df)+ labs(title="Neuro-MTAP2: Hipp")+
+  scale_y_continuous(limits = c(0, 50000000), breaks = scales::pretty_breaks(n = 5))
+
+mti<- ggarrange(h.mt,s.mt,i.mt,c.mt, ncol=4, common.legend = TRUE, legend="bottom")
+mti
+```
+
+
+Glial cells
+
+```{r}
+c.gf<-plot_sumi(cpro.df, 'GFAP',cmeta.df) + scale_y_continuous(limits = c(0, 4000000000), 
+                                                               breaks = scales::pretty_breaks(n = 5))
+
+
+s.gf<-plot_sumi(spro.df, 'GFAP',smeta.df) + scale_y_continuous(limits = c(0, 4000000000), 
+                                                               breaks = scales::pretty_breaks(n = 5))
+
+
+i.gf<-plot_sumi(ipro.df, 'GFAP',imeta.df) + scale_y_continuous(limits = c(0, 4000000000), 
+                                                               breaks = scales::pretty_breaks(n = 5))
+
+
+h.gf<-plot_sumi(hpro.df, 'GFAP',hmeta.df) + labs(title="Glial-GFAP: Hipp")+ 
+  scale_y_continuous(limits = c(0, 4000000000), breaks = scales::pretty_breaks(n = 5))
+
+gfi <- ggarrange(h.gf,s.gf,i.gf,c.gf, ncol=4, common.legend = TRUE, legend="bottom")
+gfi
+```
+
+
+Astrocytes
+NDRG2,S100β,
+
+```{r}
+c.sb <- plot_sumi(cpro.df, 'P04271',cmeta.df) + scale_y_continuous(limits = c(0, 85000000), 
+                                                                   breaks = scales::pretty_breaks(n = 5))
+
+s.sb<-plot_sumi(spro.df, 'P04271',smeta.df) + scale_y_continuous(limits = c(0, 85000000), 
+                                                                 breaks = scales::pretty_breaks(n = 5))
+
+
+i.sb<-plot_sumi(ipro.df, 'P04271',imeta.df) + scale_y_continuous(limits = c(0, 85000000), 
+                                                                 breaks = scales::pretty_breaks(n = 5))
+
+
+h.sb<-plot_sumi(hpro.df, 'P04271',hmeta.df) + labs(title="Astro-S100b: Hipp")+
+  scale_y_continuous(limits = c(0, 85000000 ), breaks = scales::pretty_breaks(n = 5))
+
+sbi <- ggarrange(h.sb,s.sb,i.sb,c.sb, ncol=4, common.legend = TRUE, legend="bottom")
+sbi
+```
+
+NDRG2,S100β,
+
+```{r}
+c.sb <- plot_sumi(cpro.df, 'Q9UN36',cmeta.df) + scale_y_continuous(limits = c(0, 60000000), 
+                                                                   breaks = scales::pretty_breaks(n = 5))
+
+s.sb<-plot_sumi(spro.df, 'Q9UN36',smeta.df) + scale_y_continuous(limits = c(0, 60000000), 
+                                                                 breaks = scales::pretty_breaks(n = 5))
+
+
+i.sb<-plot_sumi(ipro.df, 'Q9UN36',imeta.df) + scale_y_continuous(limits = c(0, 60000000), 
+                                                                 breaks = scales::pretty_breaks(n = 5))
+
+
+h.sb<-plot_sumi(hpro.df, 'Q9UN36',hmeta.df) + labs(title="Astro-S100b: Hipp")+
+  scale_y_continuous(limits = c(0, 60000000 ), breaks = scales::pretty_breaks(n = 5))
+
+sbi <- ggarrange(h.sb,s.sb,i.sb,c.sb, ncol=4, common.legend = TRUE, legend="bottom")
+sbi
+```
+
+
+
+Microglia
+```{r}
+c.cd<-plot_sumi(cpro.df, 'CD14',cmeta.df) + scale_y_continuous(limits = c(0, 3500000), 
+                                                               breaks = scales::pretty_breaks(n = 5))
+
+
+s.cd<-plot_sumi(spro.df, 'CD14',smeta.df)+ scale_y_continuous(limits = c(0, 3500000), 
+                                                              breaks = scales::pretty_breaks(n = 5))
+
+
+i.cd<-plot_sumi(ipro.df, 'CD14',imeta.df)+ scale_y_continuous(limits = c(0, 3500000), 
+                                                              breaks = scales::pretty_breaks(n = 5))
+
+
+h.cd<-plot_sumi(hpro.df, 'CD14',hmeta.df)+ labs(title="Micro-CD14: Hipp")+
+  scale_y_continuous(limits = c(0, 3500000), breaks = scales::pretty_breaks(n = 5))
+
+cdi <- ggarrange(h.cd,s.cd,i.cd,c.cd, ncol=4, common.legend = TRUE, legend="bottom")
+cdi
+```
+
+
+
+
+
+
+
+```{r fig.width=14, fig.height=10}
+ggarrange(mti, gfi, cdi, mai, moi, ppri, dii, vii,  nrow=3, ncol=3, 
+          common.legend=TRUE, legend="bottom", align="hv")
+```
+
+
+```{r fig.width=14, fig.height=10}
+ggarrange(mti, gfi, cdi, si, moi, ppri,  nrow=2, ncol=3, common.legend=TRUE, 
+          legend="bottom", align="hv")
+```
+
+
+# Supplemental caud?
+
+```{r}
+#BUT WITH CAUDATE?
+plot_corr_pca(sLVF, spep.df, smeta.new)
+```
+
+```{r fig.width=12, fig.height=6}
+plot_pca(cpep.df, cmeta.new)
+```
+
+# Supplemental Figure 5. Tau correlations 
+
+### A) SMTG Tau corr heatmap
+
+```{r fig.height=12, fig.width=9}
+sIGS <- s.corr %>% filter(IGSL.p.bon< 0.05) %>% select(peptide)
+
+SF5a1 <- as.ggplot(corr_htmp(sIGS, spep.df, smeta.df, 'ward.D2'))
+```
+
+```{r}
+sATvenn <- venn.diagram(x=list(sLVF$peptide, sIGS$peptide), category.names = c("Abeta", "TauMBR"),
+                          filename = NULL, output=TRUE, main= "Peptide", main.cex = 1.5, main.fontface = "bold", 
+                          main.fontfamily = "sans", imagetype="png", height = 2200 , width = 2200 , resolution = 300, 
+                          compression = "lzw", lwd = 1.5, lty = 'blank', fill = c("dodgerblue", "firebrick1"), 
+                          col=c("dodgerblue4", "firebrick4"), cex = 1.5, fontface = "bold", fontfamily = "sans", 
+                          cat.cex = 1.5, cat.fontface = "bold", cat.default.pos = "outer", cat.fontfamily = "sans")
+grid.draw(sATvenn)
+#grid.arrange(sATvenn)
+```
+
+```{r eval=FALSE}
+library(grid)
+library(gridExtra)
+g <- grid.draw(sATvenn)
+grid.arrange(g, SF5a1, nrow=2)
+```
+
+
+```{r eval=FALSE}
+SF5a2 <- as.ggplot(grid.draw(sATvenn))
+SF5a2
+```
+
+
+### B) IPL Tau corr heatmap
+
+
+
+### C) CN Tau corr heatmap
+
+```{r fig.height=12, fig.width=9}
+cIGS <- c.corr %>% filter(IGSL.p.bon< 0.05) %>% select(peptide)
+
+corr_htmp(cIGS, cpep.df, cmeta.df, 'ward.D2')
+```
+
+```{r}
+cATvenn <- venn.diagram(x=list(cLVF$peptide, cIGS$peptide), category.names = c("Abeta", "TauMBR"),
+                          filename = NULL, output=TRUE, main= "Peptide", main.cex = 1.5, main.fontface = "bold", 
+                          main.fontfamily = "sans", imagetype="png", height = 2200 , width = 2200 , resolution = 300, 
+                          compression = "lzw", lwd = 1.5, lty = 'blank', fill = c("dodgerblue", "firebrick1"), 
+                          col=c("dodgerblue4", "firebrick4"), cex = 1.5, fontface = "bold", fontfamily = "sans", 
+                          cat.cex = 1.5, cat.fontface = "bold", cat.default.pos = "outer", cat.fontfamily = "sans")
+grid.draw(cATvenn)
+```
+
+
+
+### D) Hipp Tau corr heatmap
+
+```{r fig.height=12, fig.width=9}
+hIGS <- h.corr %>% filter(IGSL.p.bon< 0.05) %>% select(peptide)
+
+corr_htmp(hIGS, hpep.df, hmeta.df, 'ward.D2')
+```
+
+```{r}
+hATvenn <- venn.diagram(x=list(hLVF$peptide, hIGS$peptide), category.names = c("Abeta", "TauMBR"),
+                          filename = NULL, output=TRUE, main= "Peptide", main.cex = 1.5, main.fontface = "bold", 
+                          main.fontfamily = "sans", imagetype="png", height = 2200 , width = 2200 , resolution = 300, 
+                          compression = "lzw", lwd = 1.5, lty = 'blank', fill = c("dodgerblue", "firebrick1"), 
+                          col=c("dodgerblue4", "firebrick4"), cex = 1.5, fontface = "bold", fontfamily = "sans", 
+                          cat.cex = 1.5, cat.fontface = "bold", cat.default.pos = "outer", cat.fontfamily = "sans")
+grid.draw(hATvenn)
+```
+
+
+
+
+
+```{r}
+library(stringr)
+
+plot_corr_pca <- function(cor, df, meta){
+  sig <- cor$peptide
+  df <- df[df$peptide %in% sig, ]
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  colnames(tdf) <- df$peptide
+  tdf <- log2(tdf)
+  tdf <- as.data.frame(cbind("Corr_group"=meta$Corr_group, tdf))
+  pca <- prcomp(tdf[,2:ncol(tdf)], scale=T)
+  
+  p1 <- autoplot(pca, data=tdf, colour='Corr_group', size=4) + 
+    geom_hline(yintercept=0, alpha=0.2, linetype="dashed")+
+    geom_vline(xintercept=0, alpha=0.2, linetype="dashed")+
+    scale_color_manual(values=c("early Sporadic ADD"="darkorange", "late Sporadic ADD"="gold", 
+                                "HCF/Low ADNC" = "dodgerblue3", "HCF/High ADNC" = "navyblue", 
+                                "Autosomal Dominant ADD"="orangered1"), 
+                              name = "Condition") +
+    #geom_label(aes(label=Corr_group, colour=Corr_group)) +
+    geom_text(aes(label=paste(substr(Corr_group, 1,5))), vjust = 0, nudge_y = 0.008, alpha=0.5) +
+    #theme_bw()
+  
+  #p2 <- autoplot(pca, x=2, y=3, data=tdf, colour='Corr_group', size=4) + 
+  #  geom_hline(yintercept=0, alpha=0.2, linetype="dashed")+
+  #  geom_vline(xintercept=0, alpha=0.2, linetype="dashed")+
+  #  scale_color_manual(values=c("early Sporadic ADD"="darkorange", "late Sporadic ADD"="gold", "HCF/Low ADNC" #= "dodgerblue3", 
+#                               "HCF/High ADNC" = "navyblue", "Autosomal Dominant ADD"="orangered1"), 
+#                              name = "Condition") +
+    theme_bw()
+  
+#  ggarrange(p1, p2, ncol = 2, nrow = 1, common.legend = TRUE, legend="bottom")
+  
+  p1
+}
+  
+  
+plot_corr_pca(sLVF, spep.df, smeta.new)
+```
+
+
+
+
+
+APOE allele stuff
+
+```{r eval = FALSE}
+test_long <- na.omit(test_long)
+ggplot(test_long, aes(x = factor(Corr_group, level=level_order))) +
+  geom_bar(fill="white", position="dodge") +
+  geom_bar(aes(fill=Corr_group),  color="black", position="dodge", alpha=0.8) +
+  facet_wrap(~ factor(allele), nrow=1) +
+  scale_fill_manual(values=c("early Sporadic ADD"="darkorange", "late Sporadic ADD"="gold", 
+                             "HCF/Low ADNC" = "dodgerblue3", "HCF/High ADNC" = "navyblue", 
+                             "Autosomal Dominant ADD"="orangered1"), 
+                              name = "Condition") +
+  labs(y = "count", x=NULL) +
+  theme_bw() +
+  theme(axis.text.x=element_blank())+
+  theme(legend.position = "none")
+
+```
+
+
+```{r eval = FALSE}
+ggplot(test_long, aes(x = factor(Corr_group, level=level_order)), fill=allele) +
+  geom_bar(aes(fill=allele), position="fill") +
+  scale_fill_manual(values=c("2"="#b19de0", "3"="#7a63ab", "4"="#4c2f83"), name="Allele")+
+  labs(y="allele percentage", x=NULL)+
+  theme(axis.text.x=element_blank())+
+  theme_bw()
+```
+
+
+```{r eval = FALSE}
+ggplot(test_long, aes(x = factor(Corr_group, level=level_order)), fill=allele) +
+  geom_bar(aes(fill=allele), position="fill") +
+  scale_fill_manual(values=c("2"="maroon3", "3"="seagreen3", "4"="slateblue3"), name="Allele")+
+  labs(y="allele percentage", x=NULL)+
+  theme(axis.text.x=element_blank())+
+  theme_bw()
+```
+
+```{r eval = FALSE}
+head(test_long)
+```
+
+```{r eval = FALSE}
+Cshort <- substr(test_long$Corr_group, 1,5)
+test_long$Cshort <- Cshort
+test_long$AC <- paste(test_long$allele, test_long$Cshort, sep="_")
+
+#ffa98f, #ff7348, #ff4500
+#ffae55, #ff8c00
+#ffe36e, #f7c800
+#46469e, #000080
+#81bdea, #5098d3, #1874cd
+
+ggplot(test_long, aes(x = factor(Corr_group, level=sAD_order)), fill=AC) +
+  geom_bar(aes(fill=AC), position="fill",show.legend = FALSE) +
+  scale_fill_manual(values=c("2_Autos"="#ffa98f", "3_Autos"="#ff7348", "4_Autos"="#ff4500",
+                             "3_early"="#ffae55", "4_early"="#ff8c00",
+                             "3_late "="#ffe36e", "4_late "="#f7c800", 
+                             "3_HCF/H"="#46469e", "4_HCF/H"="#000080",
+                             "2_HCF/L"="#81bdea", "3_HCF/L"="#5098d3", "4_HCF/L"="#1874cd"),
+                    name="Allele")+
+  labs(y="allele percentage", x=NULL)+
+  theme(axis.text.x=element_blank(), legend.position = "none")+
+  theme_bw()
+```
+
+
+
+```{r  eval = FALSE}
+e <- ggplot(test_long, aes(x = factor(Corr_group, level=level_order)), fill=allele) +
+  geom_bar(aes(fill=allele), position="stack") +
+  scale_fill_manual(values=c("2"="#9f90c1", "3"="#7b64ac", "4"="#4c2f83"), name="Allele")+
+  theme_bw()+
+  theme(axis.title.x=element_blank(),
+        axis.text.x=element_blank(),
+        axis.ticks.x=element_blank())
+e
+```
+
+
+```{r  eval = FALSE}
+Emeta <- smeta.new[!is.na(smeta.new$APOE.Alleles),]
+
+e2 <- ggplot(Emeta, aes(x = factor(Corr_group, level=level_order)), fill=APOE.Alleles) +
+  geom_bar(aes(fill=APOE.Alleles), position="stack") +
+  scale_fill_manual(values=c("2_3"="#9f8fc1", "3_3"="#7c6db1", "3_4"="#644c9c", 
+                             "4_4"="#4c2f83"), name="Alleles")+
+  labs(y="allele count", x=NULL)+
+  theme_bw()+
+  theme(axis.title.x=element_blank(),
+        axis.text.x=element_blank(),
+        axis.ticks.x=element_blank())
+```
+
+
+
+
+
+
+```{r}
+write.csv(us, "smtg_uniqueSprot.csv")
+write.csv(ui, "ipl_uniqueSprot.csv")
+write.csv(uc, "caud_uniqueSprot.csv")
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# For thesis
+
+```{r}
+F3d3
+F5c3
+F6bb
+```
+
+
+```{r}
+ggarrange(F3d3, F5c3, F6bb, ncol=3, align="hv", common.legend = TRUE, legend = "right")
+```
+
+
+
+
+
+
+```{r}
+cgADpep <- function(df, n, meta){
+  df <- df %>% filter(grepl(paste(ADpep, collapse="|"), peptide))
+  df <- df %>% filter(!grepl("KK|RK|KSG|RL", peptide))
+  tdf <- as.data.frame(t(df[,4:ncol(df)]))
+  
+  tdf <- log2(tdf)
+  #tdf <- scale(tdf)
+
+  colnames(tdf) <- ADpep.df$ID
+  tdf <- cbind(tdf[,n], meta[,2:ncol(meta)])
+
+  ggplot(tdf, aes(x = factor(Corr_group, level=sAD_order), 
+                  y = tdf[,1], fill=Corr_group)) +
+    #geom_hline(yintercept = 0, color="grey30", alpha=0.5)+
+    stat_boxplot(geom = "errorbar", width = 0.2) +
+    geom_boxplot(fill="white", outlier.shape=NA) +
+    geom_boxplot(alpha=0.75, color="black", outlier.shape=NA) +
+    geom_jitter(aes(fill = Corr_group), colour='black', shape = 21, 
+                width=0.07, alpha=0.5, size=3)+
+    labs(y = "log2(peptide abundance)", x=NULL) +
+    scale_fill_manual(values=sAD_palette, 
+                              name = "Condition") +
+    scale_y_continuous(limits=c(23.5,31.5)) +
+    theme_bw() +
+    theme(axis.text.x=element_blank(),axis.ticks.x=element_blank())
+}
+
+```
+
+
+```{r}
+sT <- cgADpep(spep.df, 14, smeta.new) + labs(title="Tau MBR 354-369")
+iT <- cgADpep(ipep.df, 14, imeta.new) + labs(title="Tau MBR 354-369")
+cT <- cgADpep(cpep.df, 14, cmeta.new) + labs(title="Tau MBR 354-369")
+```
+
+
+
+```{r}
+ggarrange(sT, iT, cT, ncol=3, align="hv", common.legend = TRUE, legend = "right")
+```
+
+
+```{r}
+head(hAPP)
+```
+
+
+```{r}
+manualB_sn <- function(df, meta){
+  rownames(df) <- df$position
+  #df <- df['Include' == "T"]
+  #df <- df %>% filter(grep("HDSG|LVFF", Peptide))
+  #df <- subset(df, subset=(position="[677,687]|[688,699]"))
+  df <- data.frame(t(df %>% select_if(is.double)))
+  sdf <- data.frame(scale(df))
+  df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Condition, sdf))
+  
+  df <- pivot_longer(df, 3:ncol(df), names_to="position", values_to="z_score")
+  
+  sum.df <- updatedsummarySE(df)
+  return(sum.df)
+}
+
+
+hm <- manualB_sn(hAPP, hmeta.df)
+sm <- manualB_sn(sAPP, smeta.df)
+im <- manualB_sn(iAPP, imeta.df)
+cm <- manualB_sn(cAPP, cmeta.df)
+```
+
+```{r}
+head(hm)
+```
+
+```{r}
+hm <- data.frame(hm)
+hm <- hm %>% filter(grepl("X.677|X.688", position))
+head(hm)
+```
+
+
+```{r}
+ha <- hAPP %>% filter(grepl("677|688", position))
+head(ha)
+```
+
+
+
+```{r}
+df <- ha
+meta <- hmeta.df
+df <- data.frame(t(df %>% select_if(is.double)))
+sdf <- data.frame(scale(df))
+df <- data.frame(cbind("Sample"=rownames(sdf), "Condition"=meta$Condition, sdf))
+head(df)
+```
+
+```{r}
+colnames(df) <- c("Sample", "Condition", "X.677.687.", "X.688.699.")
+df <- df%>% pivot_longer(c("X.677.687.", "X.688.699."))
+head(df)
+```
+
+```{r}
+colnames(df) <- c("Sample", "Condition", "position", "value")
+```
+
+```{r}
+ggplot(hm, aes(x = position, y = mean, g=factor(Condition, levels=Cond_order), fill=factor(Condition, levels=Cond_order))) +
+    geom_bar(size=0.7, alpha=0.8, color="black", stat="identity", 
+             position = position_dodge(), show.legend = FALSE) +
+    geom_errorbar(aes(ymin=mean-se, ymax=mean+se), color='black', width=.2,
+                  position=position_dodge(.9)) +
+    scale_fill_manual(name="Condition", values=Cond_palette) +
+    labs(x="Peptide", y="z-score") +
+    theme_bw() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+    geom_jitter(data=df, aes(x=position, y=value, fill=factor(Condition, levels=Cond_order)), stat="identity", colour='black', shape = 21, 
+                width=0.07, alpha=0.5, size=3)
+```
+
+
+```{r}
+ggarrange(hm, sm, im, cm, nrow=4, common.legend = TRUE, legend="bottom", align="hv")
+```
+
+
+
+
+
+```{r}
+df <- hpep.df
+meta <- hmeta.df
+
+
+df <- df %>% filter(grepl(paste(ADpep, collapse="|"), peptide))
+df <- df %>% filter(!grepl("KK|RK|KSG|RL", peptide))
+
+head(df)
+tdf <- as.data.frame(t(df[,4:ncol(df)]))
+tdf <- log2(tdf)
+head(tdf)
+
+colnames(tdf) <- ADpep.df$ID
+tdf <- cbind(tdf[,7:8], meta[,2:ncol(meta)])
+  
+level_order <- Cond_order
+
+tdf <- cbind(tdf[,1:2], "Condition"=tdf[,4])
+head(tdf)
+
+
+colnames(tdf) <- c("HDS", "LVF", "Condition")
+```
+
+
+```{r}
+library(tidyr)
+head(tdf)
+tdf <- tdf %>% pivot_longer(c("HDS", "LVF"))
+```
+
+```{r}
+head(tdf)
+```
+
+```{r}
+ggplot(tdf, aes(x=name, y=value, fill=Condition))+
+  geom_boxplot()
+```
+
+
+
+```{r}
+ggplot(tdf, aes(x=name, y = value, fill=as.factor(Condition, level=level_order)) +
+         stat_boxplot(geom = "errorbar", width = 0.2) +
+         geom_boxplot(fill="white", outlier.shape = NA) +
+         geom_boxplot(alpha=0.7, color="black", outlier.shape = NA) +
+         geom_jitter(aes(fill = Condition), colour='black', shape = 21, width=0.07, alpha=0.5, size=3)+
+         labs(y = "log2(LVFFAEDVGSNK peptide)", x=NULL) +
+         scale_fill_manual(values=Cond_palette, name = "Condition") +
+         theme_bw() +
+         theme(axis.text.x=element_blank(),axis.ticks.x=element_blank()) +
+          scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5)))
+```
+
+
+```{r}
+hiA <- ipADpep(hpep.df, 8, hmeta.df) + labs(title="Abeta 17-29: Hipp") + scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+siA <- ipADpep(spep.df, 8, smeta.df) + labs(title="Abeta 17-29: SMTG") + scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+iiA <- ipADpep(ipep.df, 8, imeta.df) + labs(title="Abeta 17-29: IPL") + scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+ciA <- ipADpep(cpep.df, 8, cmeta.df) + labs(title="Abeta 17-29: Caud") + scale_y_continuous(limits=c(18, 32), breaks = scales::pretty_breaks(n = 5))
+
+F1c <- ggarrange(hiA, siA, iiA, ciA, nrow=4, legend="none")
+```
+
