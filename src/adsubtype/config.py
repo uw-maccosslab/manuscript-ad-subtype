@@ -5,22 +5,15 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Folder holding the Skyline-PRISM output directories (<Region>-PRISM-Output[-LibAssist]).
+# Folder holding the Skyline-PRISM output directories (<Region>-PRISM-Output).
 DATA_ROOT = Path(os.environ.get("HUAD_DATA_ROOT", r"W:\redo-HuAD-Clean"))
 
 RESULTS_ROOT = REPO_ROOT / "results"   # cached statistics, clusters and enrichment queries
-FIGURES_ROOT = REPO_ROOT / "figures"   # rendered figures, one folder per analysis
+FIGURES_ROOT = REPO_ROOT / "figures"   # rendered figures
 REFERENCE_FASTA = REPO_ROOT / "data" / "reference_sequences.fasta"
 
-# The two PRISM analyses of each region: transition sum, and library-assisted transition rollup.
-ANALYSES = {
-    "standard": "{region}-PRISM-Output",
-    "libassist": "{region}-PRISM-Output-LibAssist",
-}
-ANALYSIS_TITLES = {
-    "standard": "PRISM (transition sum)",
-    "libassist": "PRISM LibAssist (library-assisted rollup)",
-}
+# Each region's PRISM output (transition-sum rollup to peptides).
+OUTPUT_DIR = "{region}-PRISM-Output"
 
 # Regions in the manuscript's figure order, with its panel labels and strip colors.
 REGIONS = ["Hippocampus", "SMTG", "IPL", "Caudate"]
@@ -74,18 +67,16 @@ FDR = 0.05            # Benjamini-Hochberg threshold for differential abundance
 BONFERRONI = 0.05     # family-wise threshold for the Spearman correlations
 
 
-def output_dir(region, analysis):
-    """The PRISM output directory of one region and analysis."""
-    return DATA_ROOT / ANALYSES[analysis].format(region=region)
+def output_dir(region):
+    """The PRISM output directory of one region."""
+    return DATA_ROOT / OUTPUT_DIR.format(region=region)
 
 
-def results_dir(analysis):
-    path = RESULTS_ROOT / analysis
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+def results_dir():
+    RESULTS_ROOT.mkdir(parents=True, exist_ok=True)
+    return RESULTS_ROOT
 
 
-def figures_dir(analysis):
-    path = FIGURES_ROOT / analysis
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+def figures_dir():
+    FIGURES_ROOT.mkdir(parents=True, exist_ok=True)
+    return FIGURES_ROOT

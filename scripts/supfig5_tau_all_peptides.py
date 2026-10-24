@@ -6,14 +6,14 @@ region, z-scored and plotted as mean +/- standard error per group. Residues are 
 canonical sequence) are numbered on that sequence, marked * and shown in red. Grey residue
 numbers are peptides not in Figure 5.
 
-Usage: python scripts/supfig5_tau_all_peptides.py [--analysis standard|libassist|both]
+Usage: python scripts/supfig5_tau_all_peptides.py
 """
 
 from adsubtype import cli, config, profiles
 
 
-def make_figure(analysis="standard"):
-    return profiles.figure(analysis, config.TAU, "all", "Supplemental Figure 5. Tau - all quantified peptides")
+def make_figure():
+    return profiles.figure(config.TAU, "all", "Supplemental Figure 5. Tau - all quantified peptides")
 
 
 if __name__ == "__main__":

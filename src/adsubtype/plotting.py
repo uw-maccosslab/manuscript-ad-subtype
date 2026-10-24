@@ -165,8 +165,8 @@ def _short_term(term, width=58):
     return term if len(term) <= width else term[: width - 3] + "..."
 
 
-def save(fig, analysis, name):
-    out = config.figures_dir(analysis)
+def save(fig, name):
+    out = config.figures_dir()
     fig.savefig(out / f"{name}.png", dpi=200)
     fig.savefig(out / f"{name}.pdf")
     return out / f"{name}.png"

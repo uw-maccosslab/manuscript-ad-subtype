@@ -8,7 +8,7 @@ a) UpSet plot of the proteins with significantly different abundance between the
 b-d) GO Biological Process terms (Enrichr) enriched in the proteins significant only in the
    caudate nucleus, only in the SMTG, and only in the IPL.
 
-Usage: python scripts/fig1_region_overlap.py [--analysis standard|libassist|both]
+Usage: python scripts/fig1_region_overlap.py
 """
 
 import matplotlib.pyplot as plt
@@ -17,12 +17,12 @@ import pandas as pd
 from adsubtype import cli, config, data, enrich, plotting, stats
 
 
-def differential_proteins(analysis):
+def differential_proteins():
     """Per region: the pairwise contrast table and the set of significant leading accessions."""
     out = {}
     for region in config.REGIONS:
-        rd = data.load_region(region, analysis)
-        cache = config.results_dir(analysis) / f"diff_protein_4groups_{region}.parquet"
+        rd = data.load_region(region)
+        cache = config.results_dir() / f"diff_protein_4groups_{region}.parquet"
         pairwise = stats.all_pairwise(rd, rd.meta["group"].to_dict(), config.GROUPS4, "protein", cache)
         sig = stats.significant_features(pairwise)
         accessions = set(rd.protein_info.loc[list(sig), "leading_protein"])
@@ -37,9 +37,9 @@ def unique_genes(sets, region, rd):
     return sorted(set(genes.dropna()))
 
 
-def make_figure(analysis="standard"):
+def make_figure():
     plotting.setup_style()
-    diff = differential_proteins(analysis)
+    diff = differential_proteins()
     sets = {region: acc for region, (_, acc) in diff.items()}
 
     fig = plt.figure(figsize=(11, 7.2))
@@ -51,19 +51,19 @@ def make_figure(analysis="standard"):
     panels = [("Caudate", outer[0, 1], "b"), ("SMTG", outer[1, 0], "c"), ("IPL", outer[1, 1], "d")]
     for region, spec, letter in panels:
         ax = fig.add_subplot(spec)
-        genes = unique_genes(sets, region, data.load_region(region, analysis))
+        genes = unique_genes(sets, region, data.load_region(region))
         terms = enrich.low_overlap_terms(enrich.enrichr(genes)) if len(genes) >= 5 else None
         title = {"Caudate": "caudate nucleus"}.get(region, region)
         plotting.enrichment_bars(ax, terms, _strip_color(region), f"{title} ({len(genes)} unique proteins)")
         ax.set_title(letter, loc="left", fontweight="bold", fontsize=12, x=-0.9)
-    fig.suptitle(f"Figure 1 - {config.ANALYSIS_TITLES[analysis]}", fontsize=10)
+    fig.suptitle("Figure 1", fontsize=10)
     return fig
 
 
-def summary(analysis="standard"):
+def summary():
     """Significant protein counts per region and contrast."""
     rows = []
-    for region, (pairwise, acc) in differential_proteins(analysis).items():
+    for region, (pairwise, acc) in differential_proteins().items():
         counts = pairwise[pairwise["adj.P.Val"] < config.FDR].groupby("contrast").size()
         rows.append({"region": region, "any contrast": len(acc), **counts.to_dict()})
     return pd.DataFrame(rows).set_index("region").fillna(0).astype(int)

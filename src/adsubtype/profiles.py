@@ -21,7 +21,7 @@ FIXED_MODS = ("[UNIMOD:4]",)   # carbamidomethyl cysteine; any other modificatio
 @lru_cache(maxsize=None)
 def _other_proteins(accession):
     """Every FASTA sequence except ``accession`` and the custom Abeta / ApoE fragments."""
-    fasta = next((config.output_dir("IPL", "standard") / "fasta").glob("*.fasta"))
+    fasta = next((config.output_dir("IPL") / "fasta").glob("*.fasta"))
     seqs, header, lines = [], None, []
     for line in open(fasta, encoding="utf-8"):
         if line.startswith(">"):
@@ -75,7 +75,7 @@ def group_summary(rd, peptides, groups, order):
     return summary.reindex(pd.MultiIndex.from_product([peptides.index, order]))
 
 
-def figure(analysis, accession, selection, title):
+def figure(accession, selection, title):
     """Profiles of one protein's peptides in the four regions.
 
     ``selection`` = "manuscript": the peptides of the manuscript's Figure 5, by residue range;
@@ -84,7 +84,7 @@ def figure(analysis, accession, selection, title):
     """
     plotting.setup_style()
     order = config.GROUPS5
-    regions = {r: data.load_region(r, analysis) for r in config.REGIONS}
+    regions = {r: data.load_region(r) for r in config.REGIONS}
     per_region = {r: protein_peptides(rd, accession) for r, rd in regions.items()}
     union = pd.concat(per_region.values())
     union = union[~union.index.duplicated()].sort_values(["on_2n4r", "start", "end"], ascending=[False, True, True])
@@ -127,7 +127,7 @@ def figure(analysis, accession, selection, title):
             fig.text(0.1, 0.005, "Manuscript peptides not quantified in this reanalysis: "
                      + ", ".join(f"[{a}, {b}]" for a, b in missing), fontsize=7, color="#777777")
     plotting.group_legend(fig, order, loc="center left", ncol=1, bbox_to_anchor=(0.87, 0.6))
-    fig.suptitle(f"{title} - {config.ANALYSIS_TITLES[analysis]}", fontsize=10)
+    fig.suptitle(title, fontsize=10)
     return fig
 
 

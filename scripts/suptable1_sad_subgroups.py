@@ -6,7 +6,7 @@ genotype by Fisher's exact test (Freeman-Halton for more than two genotypes), ag
 interval by Welch's t-test, Braak (B score here) and CERAD score by Mann-Whitney U. Last MMSE,
 cerebral amyloid angiopathy and atherosclerosis scores are not in the available metadata.
 
-Usage: python scripts/suptable1_sad_subgroups.py [--analysis standard|libassist|both]
+Usage: python scripts/suptable1_sad_subgroups.py
 """
 
 import itertools
@@ -42,8 +42,8 @@ def fisher_exact_2xk(table):
     return min(total, 1.0)
 
 
-def make_table(analysis="standard"):
-    rd = data.load_region("SMTG", analysis)
+def make_table():
+    rd = data.load_region("SMTG")
     five = subgroups.five_groups(rd)
     g2 = rd.meta[five == "SAD group 2"]
     g1 = rd.meta[five == "SAD group 1"]
@@ -75,12 +75,12 @@ def make_table(analysis="standard"):
         rows.append([label, mean_sd(g2, col), mean_sd(g1, col), p, "Mann-Whitney U"])
     table = pd.DataFrame(rows, columns=["", f"dominant-like SAD (n={len(g2)})",
                                         f"dominant-unlike SAD (n={len(g1)})", "P-value", "Significance test"])
-    table.to_csv(config.results_dir(analysis) / "suptable1_sad_subgroups.csv", index=False)
+    table.to_csv(config.results_dir() / "suptable1_sad_subgroups.csv", index=False)
     return table
 
 
-def make_figure(analysis="standard"):
-    table = make_table(analysis)
+def make_figure():
+    table = make_table()
     shown = table.copy()
     shown["P-value"] = [("" if pd.isna(p) else ("<0.0001" if p < 1e-4 else f"{p:.2g}")) for p in table["P-value"]]
     fig, ax = plt.subplots(figsize=(9, 0.32 * len(shown) + 1))
@@ -97,7 +97,7 @@ def make_figure(analysis="standard"):
         if c == 0 and r > 0:
             cell.set_text_props(ha="left")
             cell._loc = "left"
-    ax.set_title(f"Supplemental Table 1 - {config.ANALYSIS_TITLES[analysis]}", fontsize=10)
+    ax.set_title("Supplemental Table 1", fontsize=10)
     return fig
 
 

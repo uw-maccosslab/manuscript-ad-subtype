@@ -7,18 +7,18 @@ isoform P10636-8). Under each panel the protein is drawn N- to C-terminus with t
 colored by their mean log2 intensity in SMTG. The reanalysis quantifies many more APP and tau
 peptides in every region; Supplemental Figures 4 and 5 show all of them.
 
-Usage: python scripts/fig5_app_tau_peptides.py [--analysis standard|libassist|both]
+Usage: python scripts/fig5_app_tau_peptides.py
 """
 
 from adsubtype import cli, config, profiles
 
 
-def make_figure_app(analysis="standard"):
-    return profiles.figure(analysis, config.APP, "manuscript", "Figure 5a. APP peptides")
+def make_figure_app():
+    return profiles.figure(config.APP, "manuscript", "Figure 5a. APP peptides")
 
 
-def make_figure_tau(analysis="standard"):
-    return profiles.figure(analysis, config.TAU, "manuscript", "Figure 5b. Tau peptides")
+def make_figure_tau():
+    return profiles.figure(config.TAU, "manuscript", "Figure 5b. Tau peptides")
 
 
 if __name__ == "__main__":

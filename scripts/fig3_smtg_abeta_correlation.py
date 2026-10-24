@@ -10,7 +10,7 @@ c) Age at death and APOE allele frequencies by group, with SAD split into its tw
    (Welch's t-test between the SAD subgroups). The manuscript's last-MMSE panel is left out:
    MMSE is not in the sample metadata available here.
 
-Usage: python scripts/fig3_smtg_abeta_correlation.py [--analysis standard|libassist|both]
+Usage: python scripts/fig3_smtg_abeta_correlation.py
 """
 
 import matplotlib.pyplot as plt
@@ -104,10 +104,10 @@ def _allele_fractions(meta, groups, order):
     return pd.DataFrame(rows).set_index("group")
 
 
-def make_figure(analysis="standard"):
+def make_figure():
     plotting.setup_style()
-    clustering = subgroups.smtg_clustering(analysis)
-    rd = data.load_region("SMTG", analysis)
+    clustering = subgroups.smtg_clustering()
+    rd = data.load_region("SMTG")
     meta = rd.meta
     five = subgroups.five_groups(rd)
     order = config.GROUPS5
@@ -163,7 +163,7 @@ def make_figure(analysis="standard"):
                                  f"{title} ({(np.sign(corr['rho']) == sign).sum()} peptides)")
         if k == 0:
             fig.text(0.01, 0.35, "b", fontsize=14, fontweight="bold")
-    fig.suptitle(f"Figure 3 - {config.ANALYSIS_TITLES[analysis]}: {len(corr)} SMTG peptides correlated with "
+    fig.suptitle(f"Figure 3: {len(corr)} SMTG peptides correlated with "
                  f"LVFFAEDVGSNK ({corr['leading_protein'].nunique()} proteins)", fontsize=10)
     return fig
 

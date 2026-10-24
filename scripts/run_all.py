@@ -1,6 +1,6 @@
-"""Make every figure and table for one or both PRISM analyses.
+"""Make every figure and table.
 
-Usage: python scripts/run_all.py [--analysis standard|libassist|both]
+Usage: python scripts/run_all.py
 """
 
 import argparse
@@ -27,7 +27,7 @@ import supfig4_app_all_peptides  # noqa: E402
 import supfig5_tau_all_peptides  # noqa: E402
 import suptable1_sad_subgroups  # noqa: E402
 import table_differential_counts  # noqa: E402
-from adsubtype import config, plotting  # noqa: E402
+from adsubtype import plotting  # noqa: E402
 
 FIGURES = [
     ("fig1_region_overlap", fig1_region_overlap.make_figure),
@@ -47,17 +47,13 @@ FIGURES = [
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--analysis", choices=[*config.ANALYSES, "both"], default="both")
-    args = parser.parse_args()
-    analyses = list(config.ANALYSES) if args.analysis == "both" else [args.analysis]
-    for analysis in analyses:
-        for name, make in FIGURES:
-            start = time.time()
-            fig = make(analysis)
-            path = plotting.save(fig, analysis, name)
-            plt.close(fig)
-            print(f"{analysis:9s} {name:30s} {time.time() - start:6.1f} s  {path}", flush=True)
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    for name, make in FIGURES:
+        start = time.time()
+        fig = make()
+        path = plotting.save(fig, name)
+        plt.close(fig)
+        print(f"{name:30s} {time.time() - start:6.1f} s  {path}", flush=True)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ b) log2 abundance by group of LVFFAEDVGSNK (APP 688-699), tau SGYSSPGSPGTPGSR (1
 SAD groups come from the SMTG clustering (Figure 3) and are carried to the other regions by
 donor; SAD donors with no SMTG sample have no subgroup and are not plotted.
 
-Usage: python scripts/fig4_sad_subgroups.py [--analysis standard|libassist|both]
+Usage: python scripts/fig4_sad_subgroups.py
 """
 
 import matplotlib.pyplot as plt
@@ -29,7 +29,7 @@ def scatter_groups(ax, scores, groups, order):
     ax.axvline(0, color="#bbbbbb", linestyle="--", linewidth=0.6)
 
 
-def make_figure(analysis="standard"):
+def make_figure():
     plotting.setup_style()
     order = config.GROUPS5
     fig, axes = plt.subplots(4, 5, figsize=(12, 9.6),
@@ -37,7 +37,7 @@ def make_figure(analysis="standard"):
                                               left=0.09, right=0.88, top=0.92, bottom=0.06))
     counts = {}
     for i, region in enumerate(config.REGIONS):
-        rd = data.load_region(region, analysis)
+        rd = data.load_region(region)
         five = subgroups.five_groups(rd)
         corr = stats.correlated_peptides(rd)
         counts[region] = len(corr)
@@ -66,7 +66,7 @@ def make_figure(analysis="standard"):
     fig.text(0.07, 0.95, "a", fontsize=13, fontweight="bold")
     fig.text(0.33, 0.95, "b", fontsize=13, fontweight="bold")
     plotting.group_legend(fig, order, loc="center left", ncol=1, bbox_to_anchor=(0.885, 0.5), markers=True)
-    fig.suptitle(f"Figure 4 - {config.ANALYSIS_TITLES[analysis]}", fontsize=10)
+    fig.suptitle("Figure 4", fontsize=10)
     return fig
 
 

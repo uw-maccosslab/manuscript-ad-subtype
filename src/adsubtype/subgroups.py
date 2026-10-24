@@ -28,8 +28,8 @@ class SmtgClustering:
 
 
 @lru_cache(maxsize=None)
-def smtg_clustering(analysis="standard"):
-    rd = data.load_region("SMTG", analysis)
+def smtg_clustering():
+    rd = data.load_region("SMTG")
     correlated = stats.correlated_peptides(rd)
     z = data.zscore(rd.peptides.loc[correlated.index]).fillna(0.0)
     row_linkage = hierarchy.linkage(z.to_numpy(), method="ward")
@@ -47,10 +47,10 @@ def smtg_clustering(analysis="standard"):
     return SmtgClustering(correlated, z, row_linkage, col_linkage, sample_cluster, sad_groups)
 
 
-def sad_groups(analysis="standard"):
+def sad_groups():
     """donor -> 'SAD group 1' / 'SAD group 2', cached as CSV for inspection."""
-    path = config.results_dir(analysis) / "sad_groups_smtg.csv"
-    groups = smtg_clustering(analysis).sad_groups
+    path = config.results_dir() / "sad_groups_smtg.csv"
+    groups = smtg_clustering().sad_groups
     groups.to_csv(path, index_label="sample")
     return groups.set_index("donor")["sad_group"]
 
@@ -60,7 +60,7 @@ def five_groups(rd):
 
     SAD donors without an SMTG sample have no subgroup and get NaN.
     """
-    groups = sad_groups(rd.analysis)
+    groups = sad_groups()
     five = rd.meta["group"].copy()
     is_sad = five == "SAD"
     five[is_sad] = rd.meta.loc[is_sad, "donor"].map(groups)
