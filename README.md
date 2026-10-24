@@ -8,12 +8,8 @@ The figures are remade from the 2026 reanalysis of the HuAD "clean diagnosis" DI
 - **Quantification:** Skyline.
 - **Normalization:** [Skyline-PRISM](https://github.com/maccoss/skyline-prism) 26.30.0.
 
-Every figure is made from two PRISM analyses of each brain region:
-
-| Analysis | PRISM output directory | Transition to peptide rollup |
-|---|---|---|
-| `standard` | `<Region>-PRISM-Output` | sum of transitions |
-| `libassist` | `<Region>-PRISM-Output-LibAssist` | library-assisted fit to the region's spectral library |
+The figures use each region's PRISM output (`<Region>-PRISM-Output`), with peptides rolled up as the sum of their
+transitions.
 
 Statistics use [proteomics-toolkit](https://github.com/uw-maccosslab/proteomics-toolkit):
 - differential abundance: its moderated t-test (limma-trend empirical Bayes);
@@ -32,7 +28,7 @@ The PRISM output directories are read from `W:\redo-HuAD-Clean`. To read them fr
 
 ## Figures
 
-One script per figure, in `scripts/`. Each writes PNG and PDF to `figures/<analysis>/`.
+One script per figure, in `scripts/`. Each writes PNG and PDF to `figures/`.
 
 | Script | Manuscript item |
 |---|---|
@@ -50,12 +46,12 @@ One script per figure, in `scripts/`. Each writes PNG and PDF to `figures/<analy
 | `table_differential_counts.py` | Significant protein and peptide counts per contrast |
 
 ```bash
-uv run python scripts/fig3_smtg_abeta_correlation.py --analysis standard   # one figure, one analysis
-uv run python scripts/run_all.py                                           # everything, both analyses
+uv run python scripts/fig3_smtg_abeta_correlation.py   # one figure
+uv run python scripts/run_all.py                       # everything
 ```
 
-`notebooks/figures.ipynb` runs the scripts, shows each figure for both analyses, and describes the figures, the
-methods, and where the reanalysis differs from the manuscript.
+`notebooks/figures.ipynb` runs the scripts, shows each figure, and describes the figures, the methods, and where the
+reanalysis differs from the manuscript.
 
 ```bash
 uv run jupyter lab notebooks/figures.ipynb

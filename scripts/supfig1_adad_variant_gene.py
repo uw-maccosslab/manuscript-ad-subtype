@@ -5,7 +5,7 @@ a) APP protein, b) APP peptide VESLEQEAANER (439-450), c) Abeta 17-28 peptide LV
 d) APOE protein. Each is z-scored across all of the region's samples before the ADAD cases are
 taken out.
 
-Usage: python scripts/supfig1_adad_variant_gene.py [--analysis standard|libassist|both]
+Usage: python scripts/supfig1_adad_variant_gene.py
 """
 
 import matplotlib.pyplot as plt
@@ -17,7 +17,7 @@ GENES = ["APP", "PSEN1", "PSEN2"]
 GENE_COLORS = {"APP": "#D6559F", "PSEN1": "#8C7AD9", "PSEN2": "#5FD39A"}
 
 
-def make_figure(analysis="standard"):
+def make_figure():
     plotting.setup_style()
     fig, axes = plt.subplots(4, 4, figsize=(9, 9), gridspec_kw=dict(wspace=0.35, hspace=0.15, left=0.12,
                                                                      right=0.98, top=0.92, bottom=0.09))
@@ -26,7 +26,7 @@ def make_figure(analysis="standard"):
               ("APP LVFFAEDVGSNK", lambda rd: data.peptide_row(rd, config.ABETA_17_28)),
               ("APOE protein", lambda rd: data.protein_row(rd, config.APOE))]
     for i, region in enumerate(config.REGIONS):
-        rd = data.load_region(region, analysis)
+        rd = data.load_region(region)
         adad = rd.meta["group"] == "ADAD"
         gene = rd.meta.loc[adad, "Mutation Status"]
         for j, (title, getter) in enumerate(panels):
@@ -47,7 +47,7 @@ def make_figure(analysis="standard"):
         fig.text(axes[0, j].get_position().x0 - 0.03, 0.94, letter, fontsize=13, fontweight="bold")
     fig.legend(handles=[Patch(facecolor=GENE_COLORS[g], edgecolor="#555555", label=g) for g in GENES],
                loc="lower center", ncol=3, title="Causal variant gene:", frameon=False)
-    fig.suptitle(f"Supplemental Figure 1 - {config.ANALYSIS_TITLES[analysis]}", fontsize=10, y=0.985)
+    fig.suptitle("Supplemental Figure 1", fontsize=10, y=0.985)
     return fig
 
 

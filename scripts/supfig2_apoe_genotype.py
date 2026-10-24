@@ -4,7 +4,7 @@ a) APOE protein abundance by condition (HCF/Low ADNC, HCF/High ADNC, sporadic AD
 b-d) Within each condition, by APOE genotype (2/3, 3/3, 3/4, 4/4): b) APOE protein, c) APP
 protein, d) Abeta 17-28 peptide LVFFAEDVGSNK. All z-scored across the region's samples.
 
-Usage: python scripts/supfig2_apoe_genotype.py [--analysis standard|libassist|both]
+Usage: python scripts/supfig2_apoe_genotype.py
 """
 
 import matplotlib.pyplot as plt
@@ -43,13 +43,13 @@ def by_genotype(ax, values, groups, genotypes):
     ax.grid(axis="x", visible=False)
 
 
-def make_figure(analysis="standard"):
+def make_figure():
     plotting.setup_style()
     fig, axes = plt.subplots(4, 4, figsize=(12, 9), gridspec_kw=dict(width_ratios=[1, 1.6, 1.6, 1.6], wspace=0.25,
                                                                      hspace=0.3, left=0.09, right=0.99, top=0.92,
                                                                      bottom=0.1))
     for i, region in enumerate(config.REGIONS):
-        rd = data.load_region(region, analysis)
+        rd = data.load_region(region)
         g = rd.meta["group"]
         geno = rd.meta["APOE Alleles"]
         apoe = data.zscore(data.protein_row(rd, config.APOE))
@@ -69,7 +69,7 @@ def make_figure(analysis="standard"):
         fig.text(axes[0, j].get_position().x0 - 0.02, 0.94, "abcd"[j], fontsize=13, fontweight="bold")
     fig.legend(handles=[Patch(facecolor=config.GROUP_COLORS[x], edgecolor="#555555", label=LEGEND[x])
                         for x in config.GROUPS4], loc="lower center", ncol=4, title="Condition:", frameon=False)
-    fig.suptitle(f"Supplemental Figure 2 - {config.ANALYSIS_TITLES[analysis]}", fontsize=10, y=0.985)
+    fig.suptitle("Supplemental Figure 2", fontsize=10, y=0.985)
     return fig
 
 

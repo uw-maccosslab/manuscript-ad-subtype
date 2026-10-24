@@ -3,7 +3,7 @@
 PCA per region of every quantified peptide (z-scored per peptide), with SAD split into the
 dominant-unlike SAD group 1 and the dominant-like SAD group 2 from the SMTG clustering.
 
-Usage: python scripts/supfig3_pca_all_peptides.py [--analysis standard|libassist|both]
+Usage: python scripts/supfig3_pca_all_peptides.py
 """
 
 import matplotlib.pyplot as plt
@@ -14,13 +14,13 @@ LABELS = {"HC": "HC", "RAD": "RAD", "SAD group 1": "dominant-unlike SAD", "SAD g
           "ADAD": "ADAD"}
 
 
-def make_figure(analysis="standard"):
+def make_figure():
     plotting.setup_style()
     fig, axes = plt.subplots(2, 2, figsize=(8.5, 7.5), gridspec_kw=dict(wspace=0.3, hspace=0.35, left=0.1,
                                                                         right=0.78, top=0.9, bottom=0.08))
     order = ["RAD", "HC", "SAD group 1", "SAD group 2", "ADAD"]
     for ax, region in zip(axes.flat, config.REGIONS):
-        rd = data.load_region(region, analysis)
+        rd = data.load_region(region)
         five = subgroups.five_groups(rd)
         scores, explained, n = stats.pca(rd.peptides)
         for g in order:
@@ -35,7 +35,7 @@ def make_figure(analysis="standard"):
                      backgroundcolor=config.REGION_COLORS[region])
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="center left", bbox_to_anchor=(0.79, 0.5), title="Group:", frameon=False)
-    fig.suptitle(f"Supplemental Figure 3. All quantified tryptic peptides - {config.ANALYSIS_TITLES[analysis]}",
+    fig.suptitle("Supplemental Figure 3. All quantified tryptic peptides",
                  fontsize=10)
     return fig
 

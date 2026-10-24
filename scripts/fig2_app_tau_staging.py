@@ -9,7 +9,7 @@ b) Tau protein abundance (z-scored), the log2 abundance of IGSLDNITHVPGGGNK (tau
 The metadata here carry the NIA-AA "B" score (B0-B3: Braak stages 0, I-II, III-IV, V-VI), not the
 Braak stage I-VI the manuscript plotted, so panel b's split is by B score.
 
-Usage: python scripts/fig2_app_tau_staging.py [--analysis standard|libassist|both]
+Usage: python scripts/fig2_app_tau_staging.py
 """
 
 import matplotlib.pyplot as plt
@@ -17,13 +17,13 @@ import matplotlib.pyplot as plt
 from adsubtype import cli, config, data, plotting
 
 
-def make_figure(analysis="standard"):
+def make_figure():
     plotting.setup_style()
     order = config.GROUPS4
     fig, axes = plt.subplots(4, 6, figsize=(12, 8.2),
                              gridspec_kw=dict(width_ratios=[1, 1, 1.8, 1, 1, 2.2], wspace=0.32, hspace=0.18,
                                               left=0.08, right=0.99, top=0.9, bottom=0.1))
-    regions = {region: data.load_region(region, analysis) for region in config.REGIONS}
+    regions = {region: data.load_region(region) for region in config.REGIONS}
     # The same strata in every row, so the columns line up between regions.
     cerad_levels = sorted(set().union(*(rd.meta["CERAD Score"].dropna() for rd in regions.values())))
     braak_levels = sorted(set().union(*(rd.meta["Braak Stage"].dropna() for rd in regions.values())))
@@ -66,7 +66,7 @@ def make_figure(analysis="standard"):
     fig.text(0.07, 0.93, "a", fontsize=13, fontweight="bold")
     fig.text(0.54, 0.93, "b", fontsize=13, fontweight="bold")
     plotting.group_legend(fig, order, loc="lower center", bbox_to_anchor=(0.5, 0.0))
-    fig.suptitle(f"Figure 2 - {config.ANALYSIS_TITLES[analysis]}", fontsize=10)
+    fig.suptitle("Figure 2", fontsize=10)
     return fig
 
 

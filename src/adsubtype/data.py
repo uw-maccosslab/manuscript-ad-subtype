@@ -30,7 +30,6 @@ DONOR_KEY = ["Condition", "Age", "Sex", "Mutation Status", "PMI (hrs)", "APOE Al
 @dataclass
 class RegionData:
     region: str
-    analysis: str
     meta: pd.DataFrame            # one row per brain sample, indexed by the PRISM sample column
     peptides: pd.DataFrame        # log2 peptide quantities, peptides x samples
     peptide_info: pd.DataFrame    # sequence, stripped sequence, protein and gene per peptide
@@ -58,8 +57,8 @@ def _log2(frame):
     return pd.DataFrame(logged, index=frame.index, columns=frame.columns)
 
 
-def _read_metadata(region, analysis):
-    meta = pd.read_csv(config.output_dir(region, analysis) / "sample_metadata.csv")
+def _read_metadata(region):
+    meta = pd.read_csv(config.output_dir(region) / "sample_metadata.csv")
     meta = meta[meta["sample_type"] == "experimental"].copy()
     meta["region"] = region
     meta["label"] = meta["sample"].str.rsplit("-", n=1).str[-1]
@@ -74,7 +73,7 @@ def _donor_key(meta):
 @lru_cache(maxsize=None)
 def donor_table():
     """One row per (region, sample label) with a donor id shared across regions."""
-    frames = [_read_metadata(region, "standard") for region in config.REGIONS]
+    frames = [_read_metadata(region) for region in config.REGIONS]
     table = pd.concat(frames, ignore_index=True)
     table["donor_key"] = _donor_key(table)
     if table.duplicated(["region", "donor_key"]).any():
@@ -87,10 +86,10 @@ def donor_table():
 
 
 @lru_cache(maxsize=None)
-def load_region(region, analysis="standard"):
+def load_region(region):
     """Load one region's PRISM peptide and protein matrices (log2, brain samples only)."""
-    out = config.output_dir(region, analysis)
-    meta = _read_metadata(region, analysis)
+    out = config.output_dir(region)
+    meta = _read_metadata(region)
     donors = donor_table()
     meta = meta.merge(donors[donors.region == region][["label", "donor"]], on="label", how="left")
     meta = meta.set_index("sample_id")
@@ -106,7 +105,7 @@ def load_region(region, analysis="standard"):
     protein_info = prot[PROTEIN_ANNOTATIONS].copy()
     proteins = _log2(prot[samples])
 
-    return RegionData(region, analysis, meta, peptides, peptide_info, proteins, protein_info)
+    return RegionData(region, meta, peptides, peptide_info, proteins, protein_info)
 
 
 def peptide_row(rd, sequence):
