@@ -8,7 +8,7 @@ from functools import lru_cache
 
 import pandas as pd
 
-from .. import config, data
+from . import config, data
 
 # Updated metadata column -> name used in the figures and tables.
 COLUMNS = {

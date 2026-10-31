@@ -1,4 +1,4 @@
-"""Supplemental data tables as CSV, in figures/updated/supplemental.
+"""Supplemental data tables as CSV, in figures/supplemental.
 
 - sig_proteins_<region>.csv: the proteins behind Figure 1, one row per protein and contrast with a
   BH-adjusted p < 0.05 in that region's moderated t-tests between HC, RAD, SAD and ADAD: the
@@ -8,10 +8,11 @@
 - abeta_correlated_peptides_<region>.csv: the peptides whose abundance correlates with the Abeta
   17-28 peptide LVFFAEDVGSNK in that region (Spearman, Bonferroni-adjusted p < 0.05), as used for
   Figures 3 and 4.
-- differential_counts.csv: significant proteins and peptides per region, design and contrast
-  (scripts/table_differential_counts.py).
+- differential_counts.csv: the number of significant proteins and peptides per region and contrast
+  (moderated t, BH-adjusted p < 0.05), for the four clinical groups and for five groups with SAD
+  split into its two subgroups. "any contrast" counts the features significant in at least one.
 
-Usage: python scripts/updated/supplemental_tables.py
+Usage: python scripts/supplemental_tables.py
 """
 
 import argparse
@@ -19,10 +20,7 @@ import itertools
 
 import pandas as pd
 
-from adsubtype import config, data, stats
-from adsubtype.updated import originals, style
-
-table_differential_counts = originals.load("table_differential_counts")
+from adsubtype import config, data, stats, subgroups
 
 STAT_COLUMNS = ["logFC", "AveExpr", "t", "P.Value", "adj.P.Val", "n_group1", "n_group2", "posterior_s2",
                 "posterior_df"]
@@ -73,9 +71,28 @@ def correlated_peptides():
     return out
 
 
+def differential_counts():
+    """Significant feature counts per region, design (4 or 5 groups), level and contrast."""
+    rows = []
+    for region in config.REGIONS:
+        rd = data.load_region(region)
+        designs = {"4 groups": (rd.meta["group"], config.GROUPS4),
+                   "5 groups": (subgroups.five_groups(rd), config.GROUPS5)}
+        for design, (groups, order) in designs.items():
+            present = [g for g in order if (groups == g).sum() >= 2]
+            for level in ["protein", "peptide"]:
+                tag = design.replace(" ", "")
+                cache = config.results_dir() / f"diff_{level}_{tag}_{region}.parquet"
+                pairwise = stats.all_pairwise(rd, groups.dropna().to_dict(), present, level, cache)
+                counts = pairwise[pairwise["adj.P.Val"] < config.FDR].groupby("contrast").size()
+                rows.append({"region": region, "design": design, "level": level,
+                             "any contrast": len(stats.significant_features(pairwise)), **counts.to_dict()})
+    return pd.DataFrame(rows).set_index(["region", "design", "level"]).fillna(0).astype(int)
+
+
 def main(argv=None):
     argparse.ArgumentParser(description=__doc__).parse_args(argv)
-    out = style.output_dir("supplemental")
+    out = config.figures_dir("supplemental")
     for region, table in significant_proteins().items():
         path = out / f"sig_proteins_{config.REGION_LABELS[region]}.csv"
         table.to_csv(path, index=False)
@@ -85,7 +102,7 @@ def main(argv=None):
         table.to_csv(path)
         print(path, len(table), "peptides")
     path = out / "differential_counts.csv"
-    table_differential_counts.make_table().to_csv(path)
+    differential_counts().to_csv(path)
     print(path)
 
 
