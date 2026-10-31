@@ -10,6 +10,12 @@ DATA_ROOT = Path(os.environ.get("HUAD_DATA_ROOT", r"W:\redo-HuAD-Clean"))
 
 RESULTS_ROOT = REPO_ROOT / "results"   # cached statistics, clusters and enrichment queries
 FIGURES_ROOT = REPO_ROOT / "figures"   # rendered figures
+UPDATED_FIGURES_ROOT = FIGURES_ROOT / "updated"   # the revised figures and supplemental tables
+
+# Updated donor metadata (last MMSE, cerebral amyloid angiopathy, atherosclerosis), one row per
+# sample label of every region.
+UPDATED_METADATA = Path(os.environ.get("HUAD_METADATA",
+                                       DATA_ROOT / "HuAD Clean Diagnosis Samples-Metadata-updated.csv"))
 REFERENCE_FASTA = REPO_ROOT / "data" / "reference_sequences.fasta"
 
 # Each region's PRISM output (transition-sum rollup to peptides).
@@ -63,7 +69,12 @@ MANUSCRIPT_FIG5_PEPTIDES = {
           (282, 290), (299, 317), (322, 340), (354, 369), (386, 395), (396, 406)],
 }
 
-FDR = 0.05            # Benjamini-Hochberg threshold for differential abundance
+# Residues numbered under the protein drawing of the revised Figure 5 and Supplemental Figures 4-5:
+# APP 672 is the first residue of Abeta; tau 45, 103, 151, 244 and 369 bound its N-terminal inserts,
+# proline-rich region and microtubule-binding repeats on 2N4R.
+TRACK_RESIDUES = {APP: [672], TAU: [45, 103, 151, 244, 369]}
+
+FDR = 0.05           # Benjamini-Hochberg threshold for differential abundance
 BONFERRONI = 0.05     # family-wise threshold for the Spearman correlations
 
 

@@ -57,6 +57,24 @@ reanalysis differs from the manuscript.
 uv run jupyter lab notebooks/figures.ipynb
 ```
 
+## Revised figures
+
+`scripts/updated/` remakes every figure with the changes asked for in review: larger type, 600 dpi PNGs and PDFs,
+layout fixes, the last MMSE (Figure 3c), Figure 5 restricted to the peptides quantified in all four regions, the
+last MMSE, amyloid angiopathy and atherosclerosis rows of Supplemental Table 1, and CSV files of the plotted and
+supplemental data. The original scripts and figures above are unchanged; the revised scripts reuse their analyses
+and write to `figures/updated/` (supplemental tables to `figures/updated/supplemental/`).
+
+The updated donor metadata, `HuAD Clean Diagnosis Samples-Metadata-updated.csv`, is read from the data folder; set
+`HUAD_METADATA` to read it from somewhere else.
+
+```bash
+uv run python scripts/updated/run_all.py
+uv run jupyter lab notebooks/figures_updated.ipynb
+```
+
+`notebooks/figures_updated.ipynb` runs the revised scripts, shows each figure and lists what changed.
+
 ## Layout
 
 - `src/adsubtype/`: shared code.
@@ -66,6 +84,7 @@ uv run jupyter lab notebooks/figures.ipynb
   - `enrich.py`: Enrichr GO enrichment.
   - `profiles.py`: APP and tau peptide profiles.
   - `plotting.py`: shared style and plot helpers.
+  - `updated/`: style, metadata and profile code of the revised figures.
 - `data/reference_sequences.fasta`: APP, tau (canonical and 2N4R) and ApoE, for residue numbering.
 - `results/`: cached statistics, regenerated as needed. `results/enrichr/` keeps the Enrichr responses so the GO
   panels reproduce offline.
