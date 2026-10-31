@@ -45,9 +45,9 @@ def by_genotype(ax, values, groups, genotypes):
 
 def make_figure():
     plotting.setup_style()
-    fig, axes = plt.subplots(4, 4, figsize=(12, 9), gridspec_kw=dict(width_ratios=[1, 1.6, 1.6, 1.6], wspace=0.25,
-                                                                     hspace=0.3, left=0.09, right=0.99, top=0.92,
-                                                                     bottom=0.1))
+    fig, axes = plt.subplots(4, 4, figsize=(15, 11.5), gridspec_kw=dict(width_ratios=[1, 1.6, 1.6, 1.6],
+                                                                         wspace=0.25, hspace=0.42, left=0.09,
+                                                                         right=0.99, top=0.92, bottom=0.1))
     for i, region in enumerate(config.REGIONS):
         rd = data.load_region(region)
         g = rd.meta["group"]
@@ -55,21 +55,26 @@ def make_figure():
         apoe = data.zscore(data.protein_row(rd, config.APOE))
         app = data.zscore(data.protein_row(rd, config.APP))
         abeta = data.zscore(data.peptide_row(rd, config.ABETA_17_28))
-        plotting.box_points(axes[i, 0], apoe, g, config.GROUPS4)
+        plotting.box_points(axes[i, 0], apoe, g, config.GROUPS4, point_size=12)
         axes[i, 0].set_xticklabels([SHORT[x] for x in config.GROUPS4])
         axes[i, 0].axhline(0, color="#999999", linewidth=0.6)
         for j, values in enumerate([apoe, app, abeta], start=1):
             by_genotype(axes[i, j], values, g, geno)
-        plotting.region_label(fig, axes[i, 0], region, pad=0.04)
+            axes[i, j].tick_params(axis="x", labelsize=plotting.TICK_SIZE - 1.5)
+            for coll in axes[i, j].collections:
+                coll.set_sizes([10])
+        plotting.region_label(fig, axes[i, 0], region, pad=0.045, width=0.018)
     axes[1, 0].set_ylabel("z-score protein abundance")
     axes[1, 1].set_ylabel("z-score abundance")
     for j, title in enumerate(["APOE protein", "APOE protein by genotype", "APP protein by genotype",
                                "APP LVFFAEDVGSNK by genotype"]):
         axes[0, j].set_title(title)
-        fig.text(axes[0, j].get_position().x0 - 0.02, 0.94, "abcd"[j], fontsize=13, fontweight="bold")
-    fig.legend(handles=[Patch(facecolor=config.GROUP_COLORS[x], edgecolor="#555555", label=LEGEND[x])
-                        for x in config.GROUPS4], loc="lower center", ncol=4, title="Condition:", frameon=False)
-    fig.suptitle("Supplemental Figure 2", fontsize=10, y=0.985)
+        fig.text(axes[0, j].get_position().x0 - 0.025, 0.95, "abcd"[j], fontsize=plotting.LETTER_SIZE,
+                 fontweight="bold")
+    handles = [Patch(facecolor=config.GROUP_COLORS[x], edgecolor="#555555", label=LEGEND[x])
+               for x in config.GROUPS4]
+    plotting.legend_inline_title(fig, handles, "Condition:", x=0.54, y=0.01)
+    fig.suptitle("Supplemental Figure 2", y=0.99)
     return fig
 
 

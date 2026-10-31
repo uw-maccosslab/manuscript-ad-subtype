@@ -1,4 +1,4 @@
-"""Make every figure and table.
+"""Make every figure, table and supplemental CSV, in figures/.
 
 Usage: python scripts/run_all.py
 """
@@ -25,8 +25,8 @@ import supfig2_apoe_genotype  # noqa: E402
 import supfig3_pca_all_peptides  # noqa: E402
 import supfig4_app_all_peptides  # noqa: E402
 import supfig5_tau_all_peptides  # noqa: E402
+import supplemental_tables  # noqa: E402
 import suptable1_sad_subgroups  # noqa: E402
-import table_differential_counts  # noqa: E402
 from adsubtype import plotting  # noqa: E402
 
 FIGURES = [
@@ -42,7 +42,6 @@ FIGURES = [
     ("supfig4_app_all_peptides", supfig4_app_all_peptides.make_figure),
     ("supfig5_tau_all_peptides", supfig5_tau_all_peptides.make_figure),
     ("suptable1_sad_subgroups", suptable1_sad_subgroups.make_figure),
-    ("table_differential_counts", table_differential_counts.make_figure),
 ]
 
 
@@ -54,6 +53,7 @@ def main():
         path = plotting.save(fig, name)
         plt.close(fig)
         print(f"{name:30s} {time.time() - start:6.1f} s  {path}", flush=True)
+    supplemental_tables.main([])
 
 
 if __name__ == "__main__":
