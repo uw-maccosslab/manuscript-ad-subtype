@@ -40,7 +40,7 @@ CSV files say so below.
 | `fig2_app_tau_staging.py` | Figure 2: APP and tau proteins, Aβ 17-28 and tau 354-369 peptides by CERAD and B score |
 | `fig3_smtg_abeta_correlation.py` | Figure 3: SMTG peptides correlated with Aβ 17-28; SAD subgroups; GO terms; age, last MMSE and APOE alleles |
 | `fig4_sad_subgroups.py` | Figure 4: PCA of Aβ-correlated peptides per region; Aβ, tau and ApoE peptides by group |
-| `fig5_app_tau_peptides.py` | Figure 5: APP and tau (2N4R) peptides quantified in all four regions, along each protein; CSV of the plotted values |
+| `fig5_app_tau_peptides.py` | Figure 5 (one figure): APP and tau (2N4R) peptides quantified in all four regions, as bars per group and region, linked to a domain map of each protein; CSVs of the plotted values (`--from-csv` redraws from them) |
 | `supfig1_adad_variant_gene.py` | Supplemental Figure 1: ADAD by causal variant gene |
 | `supfig2_apoe_genotype.py` | Supplemental Figure 2: APOE and APP by APOE genotype |
 | `supfig3_pca_all_peptides.py` | Supplemental Figure 3: PCA of all peptides |
