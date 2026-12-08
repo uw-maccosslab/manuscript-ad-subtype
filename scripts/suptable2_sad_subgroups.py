@@ -1,4 +1,4 @@
-"""Supplemental Table 1. Case characteristics of the dominant-like (SAD group 2) and dominant-unlike
+"""Supplementary Table 2. Case characteristics of the dominant-like (SAD group 2) and dominant-unlike
 (SAD group 1) sporadic AD cases.
 
 The SMTG SAD cases, split by the Figure 3 clustering, compared as in the manuscript: sex and APOE
@@ -8,7 +8,7 @@ occipital-lobe amyloid angiopathy, atherosclerosis) by Mann-Whitney U. Last MMSE
 angiopathy and atherosclerosis come from the updated donor metadata. A score missing for some
 cases gives the number of cases it is based on.
 
-Usage: python scripts/suptable1_sad_subgroups.py
+Usage: python scripts/suptable2_sad_subgroups.py
 """
 
 import itertools
@@ -88,7 +88,7 @@ def make_table():
     rows.append(mann_whitney("Atherosclerosis", "Atherosclerosis [mean (±SD)]"))
     table = pd.DataFrame(rows, columns=["", f"dominant-like SAD (n={len(g2)})",
                                         f"dominant-unlike SAD (n={len(g1)})", "P-value", "Significance test"])
-    table.to_csv(config.figures_dir() / "suptable1_sad_subgroups.csv", index=False, encoding="utf-8-sig")
+    table.to_csv(config.figures_dir() / "suptable2_sad_subgroups.csv", index=False, encoding="utf-8-sig")
     return table
 
 
@@ -111,9 +111,9 @@ def make_figure():
         if c == 0 and r > 0:
             cell.set_text_props(ha="left")
             cell._loc = "left"
-    ax.set_title("Supplemental Table 1", fontsize=12)
+    ax.set_title("Supplementary Table 2", fontsize=12)
     return fig
 
 
 if __name__ == "__main__":
-    cli.run(make_figure, "suptable1_sad_subgroups", __doc__)
+    cli.run(make_figure, "suptable2_sad_subgroups", __doc__)

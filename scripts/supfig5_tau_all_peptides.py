@@ -1,4 +1,4 @@
-"""Supplemental Figure 5. All quantified tau tryptic peptides.
+"""Supplementary Figure 5. All quantified tau tryptic peptides.
 
 Every peptide mapping to microtubule-associated protein tau that is quantified in at least one
 region, z-scored and plotted as mean +/- standard error per group, in the format of Figure 5.
@@ -14,7 +14,7 @@ from adsubtype import cli, config, profiles
 
 
 def make_figure():
-    return profiles.figure(config.TAU, "all", "Supplemental Figure 5. Tau - all quantified peptides",
+    return profiles.figure(config.TAU, "all", "Supplementary Figure 5. Tau - all quantified peptides",
                            "supfig5_tau_all_peptides")
 
 

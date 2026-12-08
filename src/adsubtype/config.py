@@ -10,6 +10,7 @@ DATA_ROOT = Path(os.environ.get("HUAD_DATA_ROOT", r"W:\redo-HuAD-Clean"))
 
 RESULTS_ROOT = REPO_ROOT / "results"   # cached statistics, clusters and enrichment queries
 FIGURES_ROOT = REPO_ROOT / "figures"   # rendered figures and the CSV files that go with them
+SUPPLEMENTARY_DATA_ROOT = REPO_ROOT / "supplementary_data"   # Supplementary Data 1-3 (tracked)
 REFERENCE_FASTA = REPO_ROOT / "data" / "reference_sequences.fasta"
 
 # Updated donor metadata (last MMSE, cerebral amyloid angiopathy, atherosclerosis), one row per
@@ -68,7 +69,7 @@ MANUSCRIPT_FIG5_PEPTIDES = {
           (282, 290), (299, 317), (322, 340), (354, 369), (386, 395), (396, 406)],
 }
 
-# Residues numbered under the protein drawing of Figure 5 and Supplemental Figures 4-5:
+# Residues numbered under the protein drawing of Figure 5 and Supplementary Figures 2 and 5:
 # APP 672 is the first residue of Abeta; tau 45, 103, 151, 244 and 369 bound its N-terminal inserts,
 # proline-rich region and microtubule-binding repeats on 2N4R.
 TRACK_RESIDUES = {APP: [672], TAU: [45, 103, 151, 244, 369]}
@@ -85,6 +86,11 @@ def output_dir(region):
 def results_dir():
     RESULTS_ROOT.mkdir(parents=True, exist_ok=True)
     return RESULTS_ROOT
+
+
+def supplementary_data_dir():
+    SUPPLEMENTARY_DATA_ROOT.mkdir(parents=True, exist_ok=True)
+    return SUPPLEMENTARY_DATA_ROOT
 
 
 def figures_dir(*parts):

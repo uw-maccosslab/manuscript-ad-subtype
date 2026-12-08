@@ -1,11 +1,11 @@
-"""Supplemental Figure 1. Protein and peptide abundance in autosomal dominant AD by causal variant gene.
+"""Supplementary Figure 3. Protein and peptide abundance in autosomal dominant AD by causal variant gene.
 
 ADAD cases only, split by the gene carrying their causal variant (APP, PSEN1, PSEN2):
 a) APP protein, b) APP peptide VESLEQEAANER (439-450), c) Abeta 17-28 peptide LVFFAEDVGSNK, and
 d) APOE protein. Each is z-scored across all of the region's samples before the ADAD cases are
 taken out.
 
-Usage: python scripts/supfig1_adad_variant_gene.py
+Usage: python scripts/supfig3_adad_variant_gene.py
 """
 
 import matplotlib.pyplot as plt
@@ -53,9 +53,9 @@ def make_figure():
         fig.text(x0 - 0.75 / fig_w, 0.955, "abcd"[j], fontsize=plotting.LETTER_SIZE, fontweight="bold")
     handles = [Patch(facecolor=GENE_COLORS[g], edgecolor="#555555", label=g) for g in GENES]
     plotting.legend_inline_title(fig, handles, "Causal variant gene:", x=0.55, y=0.02)
-    fig.suptitle("Supplemental Figure 1", y=0.99)
+    fig.suptitle("Supplementary Figure 3", y=0.99)
     return fig
 
 
 if __name__ == "__main__":
-    cli.run(make_figure, "supfig1_adad_variant_gene", __doc__)
+    cli.run(make_figure, "supfig3_adad_variant_gene", __doc__)

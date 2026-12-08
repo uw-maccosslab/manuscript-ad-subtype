@@ -1,10 +1,10 @@
-"""Supplemental Figure 2. APOE and APP abundance by APOE genotype.
+"""Supplementary Figure 4. APOE and APP abundance by APOE genotype.
 
 a) APOE protein abundance by condition (HCF/Low ADNC, HCF/High ADNC, sporadic AD, ADAD).
 b-d) Within each condition, by APOE genotype (2/3, 3/3, 3/4, 4/4): b) APOE protein, c) APP
 protein, d) Abeta 17-28 peptide LVFFAEDVGSNK. All z-scored across the region's samples.
 
-Usage: python scripts/supfig2_apoe_genotype.py
+Usage: python scripts/supfig4_apoe_genotype.py
 """
 
 import matplotlib.pyplot as plt
@@ -74,9 +74,9 @@ def make_figure():
     handles = [Patch(facecolor=config.GROUP_COLORS[x], edgecolor="#555555", label=LEGEND[x])
                for x in config.GROUPS4]
     plotting.legend_inline_title(fig, handles, "Condition:", x=0.54, y=0.01)
-    fig.suptitle("Supplemental Figure 2", y=0.99)
+    fig.suptitle("Supplementary Figure 4", y=0.99)
     return fig
 
 
 if __name__ == "__main__":
-    cli.run(make_figure, "supfig2_apoe_genotype", __doc__)
+    cli.run(make_figure, "supfig4_apoe_genotype", __doc__)

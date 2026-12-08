@@ -1,4 +1,4 @@
-"""Per-peptide abundance profiles along APP and tau (Figure 5, Supplemental Figures 4 and 5).
+"""Per-peptide abundance profiles along APP and tau (Figure 5, Supplementary Figures 2 and 5).
 
 Each tryptic peptide of the protein is z-scored across a region's samples and summarized as
 mean +/- standard error per group, ordered by its position in the protein. Below the bars, the

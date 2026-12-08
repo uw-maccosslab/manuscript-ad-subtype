@@ -12,7 +12,7 @@ The figures use each region's PRISM output (`<Region>-PRISM-Output`), with pepti
 transitions.
 
 Statistics use [proteomics-toolkit](https://github.com/uw-maccosslab/proteomics-toolkit):
-- differential abundance: its moderated t-test (limma-trend empirical Bayes);
+- differential abundance: its moderated t-test (empirical Bayes, limma-trend style);
 - GO enrichment: Enrichr.
 
 ## Setup
@@ -41,13 +41,28 @@ CSV files say so below.
 | `fig3_smtg_abeta_correlation.py` | Figure 3: SMTG peptides correlated with Aβ 17-28; SAD subgroups; GO terms; age, last MMSE and APOE alleles |
 | `fig4_sad_subgroups.py` | Figure 4: PCA of Aβ-correlated peptides per region; Aβ, tau and ApoE peptides by group |
 | `fig5_app_tau_peptides.py` | Figure 5 (one figure): APP and tau (2N4R) peptides quantified in all four regions, as bars per group and region, linked to a domain map of each protein; CSVs of the plotted values (`--from-csv` redraws from them) |
-| `supfig1_adad_variant_gene.py` | Supplemental Figure 1: ADAD by causal variant gene |
-| `supfig2_apoe_genotype.py` | Supplemental Figure 2: APOE and APP by APOE genotype |
-| `supfig3_pca_all_peptides.py` | Supplemental Figure 3: PCA of all peptides |
-| `supfig4_app_all_peptides.py` | Supplemental Figure 4: all APP peptides; CSV of the plotted values |
-| `supfig5_tau_all_peptides.py` | Supplemental Figure 5: all tau peptides; CSV of the plotted values |
-| `suptable1_sad_subgroups.py` | Supplemental Table 1: SAD subgroup characteristics, as PNG, PDF and CSV |
-| `supplemental_tables.py` | CSV files in `figures/supplemental/`: significant proteins (Figure 1) and Aβ-correlated peptides by region, and significant protein and peptide counts per contrast |
+| `supfig1_pca_all_peptides.py` | Supplementary Figure 1: PCA of all peptides |
+| `supfig2_app_all_peptides.py` | Supplementary Figure 2: all APP peptides; CSV of the plotted values |
+| `supfig3_adad_variant_gene.py` | Supplementary Figure 3: ADAD by causal variant gene |
+| `supfig4_apoe_genotype.py` | Supplementary Figure 4: APOE and APP by APOE genotype |
+| `supfig5_tau_all_peptides.py` | Supplementary Figure 5: all tau peptides; CSV of the plotted values |
+| `suptable1_cohort.py` | Supplementary Table 1: donors per diagnostic group and brain region, as PNG, PDF and CSV |
+| `suptable2_sad_subgroups.py` | Supplementary Table 2: SAD subgroup characteristics, as PNG, PDF and CSV |
+| `supplementary_data.py` | Supplementary Data 1-3, as CSV files in `supplementary_data/` (below) |
+
+Table 1 of the manuscript (variants called by exome sequencing) comes from the sequencing analysis and has no script
+here.
+
+## Supplementary Data
+
+`scripts/supplementary_data.py` writes the manuscript's Supplementary Data files to `supplementary_data/`. They are
+tracked in this repository, so they can be read without the PRISM output.
+
+| File | Contents |
+|---|---|
+| `Supplementary_Data_1_differential_counts.csv` | Numbers of significant proteins and peptides per brain region and contrast, for four groups and for five groups with SAD split into its subgroups |
+| `Supplementary_Data_2_significant_proteins.csv` | Proteins with significantly different abundance between HC, RAD, SAD and ADAD in each region (Figure 1), with their statistics |
+| `Supplementary_Data_3_abeta_correlated_peptides.csv` | Peptides whose abundance correlates with the Aβ 17-28 peptide LVFFAEDVGSNK in each region (Figures 3 and 4) |
 
 ```bash
 uv run python scripts/fig3_smtg_abeta_correlation.py   # one figure
@@ -73,5 +88,6 @@ uv run jupyter lab notebooks/figures.ipynb
 - `data/reference_sequences.fasta`: APP, tau (canonical and 2N4R) and ApoE, for residue numbering.
 - `results/`: cached statistics, regenerated as needed. `results/enrichr/` keeps the Enrichr responses so the GO
   panels reproduce offline.
-- `figures/`: rendered figures and CSV files (not tracked).
+- `figures/`: rendered figures and the CSV files of their plotted values (not tracked).
+- `supplementary_data/`: Supplementary Data 1-3 (tracked).
 - `Manuscript_figures_Oct2026.Rmd`: R Markdown of the manuscript's figures, for reference; the scripts do not use it.

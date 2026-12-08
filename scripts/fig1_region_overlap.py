@@ -6,10 +6,11 @@ a) UpSet plot of the proteins with significantly different abundance between the
    count) has a Benjamini-Hochberg adjusted p < 0.05. Proteins are matched across regions by
    their leading UniProt accession.
 b-d) GO Biological Process terms (Enrichr) enriched in the proteins significant only in the
-   caudate nucleus, only in the SMTG, and only in the IPL. Terms too long for the label column
+   caudate nucleus, only in the SMTG, and only in the IPL. Each panel title gives the number of
+   those proteins, as in panel a; Enrichr is queried with their gene symbols. Terms too long for the label column
    are cut, keeping their whole (GO:nnnnnnn) id; each panel is as tall as its number of terms.
 
-The proteins and their statistics are written by scripts/supplemental_tables.py.
+The proteins and their statistics are written by scripts/supplementary_data.py.
 
 Usage: python scripts/fig1_region_overlap.py
 """
@@ -46,7 +47,7 @@ def unique_genes(sets, region, rd):
     others = set().union(*(s for r, s in sets.items() if r != region))
     only = sets[region] - others
     genes = rd.protein_info.set_index("leading_protein").loc[list(only), "leading_gene_name"]
-    return sorted(set(genes.dropna()))
+    return len(only), sorted(set(genes.dropna()))
 
 
 def _strip_color(region):
@@ -59,9 +60,9 @@ def go_terms():
     sets = {region: acc for region, (_, acc) in diff.items()}
     out = {}
     for region in ["Caudate", "SMTG", "IPL"]:
-        genes = unique_genes(sets, region, data.load_region(region))
+        n_proteins, genes = unique_genes(sets, region, data.load_region(region))
         terms = enrich.low_overlap_terms(enrich.enrichr(genes)) if len(genes) >= 5 else None
-        out[region] = (genes, terms)
+        out[region] = (n_proteins, terms)
     return sets, out
 
 
@@ -84,11 +85,11 @@ def make_figure():
     panels = [("Caudate", COL_X[1], top_y, "b"), ("SMTG", COL_X[0], bottom_y, "c"),
               ("IPL", COL_X[1], bottom_y, "d")]
     for region, x, y, letter in panels:
-        genes, terms = go[region]
+        n_proteins, terms = go[region]
         h = TERM_H * n_terms[region]
         ax = plotting.axes_in(fig, x + LABEL_W, y - h, PANEL_W - LABEL_W, h)
         title = {"Caudate": "caudate nucleus"}.get(region, region)
-        plotting.enrichment_bars(ax, terms, colors[region], f"{title} ({len(genes)} unique proteins)",
+        plotting.enrichment_bars(ax, terms, colors[region], f"{title} ({n_proteins} unique proteins)",
                               label_width=LABEL_W - 0.12)
         plotting.letter_in(fig, x - 0.35, y + TITLE_PAD, letter)
     fig.suptitle("Figure 1", y=1 - 0.15 / fig_h, va="top")
