@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Figure scripts for 'Peptide-centric proteomics reveals molecular subtypes of sporadic Alzheimer's disease', remade from the 2026 Skyline-PRISM reanalysis"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     "proteomics-toolkit>=26.9.0",
     "pandas>=2.2",
