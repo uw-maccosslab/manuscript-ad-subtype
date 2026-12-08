@@ -405,6 +405,6 @@ def figure5(tables=None, selection="all_regions"):
         cb.ax.tick_params(labelsize=plotting.TICK_SIZE - 3, length=1.5, pad=1)
         cb.ax.xaxis.set_major_locator(mpl.ticker.MaxNLocator(4, integer=True))
         cb.outline.set_linewidth(0.4)
-        fig.text((left + 3.22) / fw, (top - 0.18) / fh, "peptide log\u2082 intensity in SMTG", ha="right",
+        fig.text((left + 3.22) / fw, (top - 0.18) / fh, "peptide log$_2$ intensity in SMTG", ha="right",
                  va="center", fontsize=plotting.TICK_SIZE - 2.5)
     return fig
